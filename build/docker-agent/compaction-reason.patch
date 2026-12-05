@@ -1,5 +1,5 @@
 diff --git a/pkg/runtime/background_compaction.go b/pkg/runtime/background_compaction.go
-index fffe1d83a..17ad9a454 100644
+index 08046a926..d32d394a6 100644
 --- a/pkg/runtime/background_compaction.go
 +++ b/pkg/runtime/background_compaction.go
 @@ -49,7 +49,8 @@ func (b *backgroundCompaction) stop(events EventSink) {
@@ -14,7 +14,7 @@ index fffe1d83a..17ad9a454 100644
  	if b.release != nil {
 @@ -124,7 +125,8 @@ func (b *backgroundCompaction) poll(ctx context.Context, r *LocalRuntime, sess *
  		limit := r.effectiveContextLimit(ctx, b.agent, r.resolveContextLimit(ctx, b.agent.Model(ctx), modelID))
- 		events.Emit(NewTokenUsageEvent(sess.ID, b.agent.Name(), SessionUsage(sess, limit, b.agent.CompactionThreshold())))
+ 		events.Emit(NewTokenUsageEvent(sess.ID, b.agent.Name(), SessionUsage(sess, limit, b.agent.CompactionTrigger().EffectiveFraction(limit))))
  	}
 -	events.Emit(SessionCompactionCompleted(sess.ID, outcome, b.agent.Name()))
 +	// The completed event says why the compaction ran (added by Agentry's build).
@@ -154,10 +154,10 @@ index 000000000..547bf2ab3
 +	assert.Equal(t, compactionReasonThreshold, done[0].Reason)
 +}
 diff --git a/pkg/runtime/event.go b/pkg/runtime/event.go
-index e8d1a801f..a43a8d099 100644
+index f378defdd..72567edd5 100644
 --- a/pkg/runtime/event.go
 +++ b/pkg/runtime/event.go
-@@ -657,6 +657,11 @@ type SessionCompactionEvent struct {
+@@ -670,6 +670,11 @@ type SessionCompactionEvent struct {
  	// servers; consumers should treat empty as "applied" for backward
  	// compatibility.
  	Outcome string `json:"outcome,omitempty"`
@@ -170,10 +170,10 @@ index e8d1a801f..a43a8d099 100644
  
  func SessionCompaction(sessionID, status, agentName string) Event {
 diff --git a/pkg/runtime/session_compaction.go b/pkg/runtime/session_compaction.go
-index e67d43b8f..c064cebc8 100644
+index 998062bff..ea4ce01e2 100644
 --- a/pkg/runtime/session_compaction.go
 +++ b/pkg/runtime/session_compaction.go
-@@ -83,7 +83,8 @@ func (r *LocalRuntime) doCompact(ctx context.Context, sess *session.Session, a *
+@@ -82,7 +82,8 @@ func (r *LocalRuntime) doCompact(ctx context.Context, sess *session.Session, a *
  		return
  	}
  	outcome := r.applyCompactionResult(ctx, sess, a, result, reason, events)
@@ -183,7 +183,7 @@ index e67d43b8f..c064cebc8 100644
  }
  
  func (r *LocalRuntime) generateCompaction(ctx context.Context, sess *session.Session, a *agent.Agent, additionalPrompt, reason string, events EventSink) (result *compactor.Result) {
-@@ -119,7 +120,8 @@ func (r *LocalRuntime) generateCompaction(ctx context.Context, sess *session.Ses
+@@ -118,7 +119,8 @@ func (r *LocalRuntime) generateCompaction(ctx context.Context, sess *session.Ses
  	outcome := CompactionOutcomeApplied
  	defer func() {
  		if result == nil {

@@ -1,37 +1,39 @@
 diff --git a/pkg/acp/outcome_test.go b/pkg/acp/outcome_test.go
-index 916559621..5da921565 100644
+index f5770fd7a..5bef0d240 100644
 --- a/pkg/acp/outcome_test.go
 +++ b/pkg/acp/outcome_test.go
-@@ -396,7 +396,15 @@ func TestPromptCompactionDiagnosticDoesNotOverrideRecovery(t *testing.T) {
+@@ -396,9 +396,16 @@ func TestPromptCompactionDiagnosticDoesNotOverrideRecovery(t *testing.T) {
  	response, err := a.Prompt(t.Context(), promptRequest("test"))
  	require.NoError(t, err)
  	assert.Equal(t, acpsdk.StopReasonEndTurn, response.StopReason)
--	assert.Contains(t, strings.Join(peer.out.(*captureWriter).lines(), "\n"), "Failed to get model definition")
 +	// Changed by Agentry's build: an overflow on a model with no known window
 +	// compacts against a window estimated from the refusal and the run
-+	// recovers, so upstream's "Failed to get model definition" diagnostic is
-+	// never sent; the transcript carries the compaction warning and the
-+	// recovered answer instead.
-+	out := strings.Join(peer.out.(*captureWriter).lines(), "\n")
++	// recovers, so upstream's compaction-failed
++	// diagnostics are never sent; the transcript carries the compaction warning
++	// and the recovered answer instead.
+ 	out := strings.Join(peer.out.(*captureWriter).lines(), "\n")
+-	assert.Contains(t, out, "Warning: Session compaction failed: model")
+-	assert.Contains(t, out, "has no known context window")
 +	assert.Contains(t, out, "Automatically compacting the conversation history")
 +	assert.Contains(t, out, "recovered")
 +	assert.NotContains(t, out, "Failed to get model definition")
++	assert.NotContains(t, out, "has no known context window")
  }
  
  func TestPromptNaturalStopAtIterationCap(t *testing.T) {
 diff --git a/pkg/agent/agent.go b/pkg/agent/agent.go
-index ea13b4bf6..78c4e418f 100644
+index 59ca71ec7..a32ab9e20 100644
 --- a/pkg/agent/agent.go
 +++ b/pkg/agent/agent.go
-@@ -53,6 +53,7 @@ type Agent struct {
- 	maxOldToolCallTokens    int
- 	maxToolResultTokens     int
- 	coldCacheClear          *ColdCacheClear
-+	compactionNotes         string
- 	numHistoryItems         int
- 	addPromptFiles          []string
- 	addPromptFilesDepth     int
-@@ -158,6 +159,12 @@ func (a *Agent) ColdCacheClear() *ColdCacheClear {
+@@ -56,6 +56,7 @@ type Agent struct {
+ 	maxOldToolCallTokens      int
+ 	maxToolResultTokens       int
+ 	coldCacheClear            *ColdCacheClear
++	compactionNotes           string
+ 	numHistoryItems           int
+ 	addPromptFiles            []string
+ 	addPromptFilesDepth       int
+@@ -165,6 +166,12 @@ func (a *Agent) ColdCacheClear() *ColdCacheClear {
  	return a.coldCacheClear
  }
  
@@ -45,10 +47,10 @@ index ea13b4bf6..78c4e418f 100644
  	return a.numHistoryItems
  }
 diff --git a/pkg/agent/opts.go b/pkg/agent/opts.go
-index c0456d147..75e21a10d 100644
+index 67ae27ec6..1db05233f 100644
 --- a/pkg/agent/opts.go
 +++ b/pkg/agent/opts.go
-@@ -296,6 +296,14 @@ const (
+@@ -315,6 +315,14 @@ const (
  	DefaultColdClearKeepBrowser = 2
  )
  
@@ -89,10 +91,10 @@ index 000000000..e7d2d47a8
 +	assert.Equal(t, "/scratch/notes.md", cfg.Agents[0].CompactionNotes)
 +}
 diff --git a/pkg/config/latest/types.go b/pkg/config/latest/types.go
-index 8a77771d7..0a27fa78f 100644
+index 04c8d83ee..86b67b36b 100644
 --- a/pkg/config/latest/types.go
 +++ b/pkg/config/latest/types.go
-@@ -793,6 +793,10 @@ type AgentConfig struct {
+@@ -796,6 +796,10 @@ type AgentConfig struct {
  	// first model request of a turn that starts after the prompt cache has
  	// expired. Absent, nothing is cleared. Added by Agentry's build.
  	ColdCacheClear *ColdCacheClearConfig `json:"cold_cache_clear,omitempty" yaml:"cold_cache_clear,omitempty"`
@@ -431,10 +433,10 @@ index 000000000..69016e275
 +}
 diff --git a/pkg/runtime/overflow_window_test.go b/pkg/runtime/overflow_window_test.go
 new file mode 100644
-index 000000000..99efc9d82
+index 000000000..5e06acd8a
 --- /dev/null
 +++ b/pkg/runtime/overflow_window_test.go
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,180 @@
 +// This file is not part of upstream docker-agent: Agentry's build adds it
 +// (long-runs.patch in github.com/blaktron/agentry-dockerimages).
 +
@@ -517,7 +519,8 @@ index 000000000..99efc9d82
 +}
 +
 +// A manual compaction carries no estimate, so an unknown window still
-+// fails it as before.
++// fails it as before (upstream reports the failure as a warning, not an
++// error event).
 +func TestLongRunManualCompactionStillNeedsAWindow(t *testing.T) {
 +	t.Parallel()
 +
@@ -527,7 +530,7 @@ index 000000000..99efc9d82
 +	require.NoError(t, err)
 +
 +	kinds := collectCompactionEvents(t, rt, longSession())
-+	assert.Equal(t, []string{"compaction:started", "error", "compaction:completed:failed"}, kinds)
++	assert.Equal(t, []string{"compaction:started", "compaction:completed:failed"}, kinds)
 +}
 +
 +func TestLongRunEstimateOverflowWindow(t *testing.T) {
@@ -615,10 +618,10 @@ index 000000000..99efc9d82
 +	assert.False(t, retryWithSmallerEstimate(ctx, true, 0, 16_000, nil))
 +}
 diff --git a/pkg/runtime/session_compaction.go b/pkg/runtime/session_compaction.go
-index 414cf5d61..e67d43b8f 100644
+index c0a19f8b2..998062bff 100644
 --- a/pkg/runtime/session_compaction.go
 +++ b/pkg/runtime/session_compaction.go
-@@ -88,6 +88,16 @@ func (r *LocalRuntime) doCompact(ctx context.Context, sess *session.Session, a *
+@@ -87,6 +87,16 @@ func (r *LocalRuntime) doCompact(ctx context.Context, sess *session.Session, a *
  
  func (r *LocalRuntime) generateCompaction(ctx context.Context, sess *session.Session, a *agent.Agent, additionalPrompt, reason string, events EventSink) (result *compactor.Result) {
  	contextLimit, limitErr := r.compactionContextLimitChecked(ctx, a)
@@ -635,7 +638,7 @@ index 414cf5d61..e67d43b8f 100644
  
  	// before_compaction: hooks can veto or supply a custom summary.
  	pre := r.executeBeforeCompactionHooks(ctx, sess, a, reason, contextLimit, events)
-@@ -140,15 +150,23 @@ func (r *LocalRuntime) generateCompaction(ctx context.Context, sess *session.Ses
+@@ -139,15 +149,23 @@ func (r *LocalRuntime) generateCompaction(ctx context.Context, sess *session.Ses
  				outcome = CompactionOutcomeFailed
  				return nil
  			}
@@ -668,7 +671,7 @@ index 414cf5d61..e67d43b8f 100644
  		}
  		if errors.Is(err, errCompactionBudgetExceeded) {
  			outcome = CompactionOutcomeSkipped
-@@ -179,6 +197,10 @@ func (r *LocalRuntime) applyCompactionResult(ctx context.Context, sess *session.
+@@ -178,6 +196,10 @@ func (r *LocalRuntime) applyCompactionResult(ctx context.Context, sess *session.
  	// the new summary's estimated size.
  	preInputTokens, preOutputTokens := sess.Usage()
  
@@ -726,10 +729,10 @@ index 000000000..02839e3ad
 +}
 diff --git a/pkg/runtime/stream_idle_option_test.go b/pkg/runtime/stream_idle_option_test.go
 new file mode 100644
-index 000000000..e5be8abc8
+index 000000000..0a70c5187
 --- /dev/null
 +++ b/pkg/runtime/stream_idle_option_test.go
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,53 @@
 +// This file is not part of upstream docker-agent: Agentry's build adds it
 +// (long-runs.patch in github.com/blaktron/agentry-dockerimages).
 +
@@ -743,6 +746,7 @@ index 000000000..e5be8abc8
 +	"github.com/stretchr/testify/assert"
 +	"github.com/stretchr/testify/require"
 +
++	"github.com/docker/docker-agent/pkg/agent"
 +	"github.com/docker/docker-agent/pkg/config/latest"
 +)
 +
@@ -758,17 +762,17 @@ index 000000000..e5be8abc8
 +		{name: "seconds as YAML integer", opts: map[string]any{"stream_idle_timeout": uint64(1800)}, want: 30 * time.Minute},
 +		{name: "seconds as int", opts: map[string]any{"stream_idle_timeout": 90}, want: 90 * time.Second},
 +		{name: "seconds as float", opts: map[string]any{"stream_idle_timeout": 1.5}, want: 1500 * time.Millisecond},
-+		{name: "overrides flex", opts: map[string]any{"stream_idle_timeout": "20m", "service_tier": "flex"}, want: 20 * time.Minute},
-+		{name: "unparsable keeps the default", opts: map[string]any{"stream_idle_timeout": "soon"}, want: defaultStreamIdleTimeout},
-+		{name: "zero keeps the default", opts: map[string]any{"stream_idle_timeout": "0s"}, want: defaultStreamIdleTimeout},
-+		{name: "negative keeps the default", opts: map[string]any{"stream_idle_timeout": -5}, want: defaultStreamIdleTimeout},
-+		{name: "wrong type keeps the default", opts: map[string]any{"stream_idle_timeout": true}, want: defaultStreamIdleTimeout},
++		{name: "overrides the tier", opts: map[string]any{"stream_idle_timeout": "20m", "service_tier": "flex"}, want: 20 * time.Minute},
++		{name: "unparsable leaves the setting unset", opts: map[string]any{"stream_idle_timeout": "soon"}, want: latest.DisabledStreamIdleTimeout},
++		{name: "zero leaves the setting unset", opts: map[string]any{"stream_idle_timeout": "0s"}, want: latest.DisabledStreamIdleTimeout},
++		{name: "negative leaves the setting unset", opts: map[string]any{"stream_idle_timeout": -5}, want: latest.DisabledStreamIdleTimeout},
++		{name: "wrong type leaves the setting unset", opts: map[string]any{"stream_idle_timeout": true}, want: latest.DisabledStreamIdleTimeout},
 +	}
 +	for _, tt := range tests {
 +		t.Run(tt.name, func(t *testing.T) {
 +			t.Parallel()
 +			p := &configuredProvider{cfg: latest.ModelConfig{Provider: "openai", Model: "m", ProviderOpts: tt.opts}}
-+			assert.Equal(t, tt.want, streamIdleTimeoutFor(p))
++			assert.Equal(t, tt.want, streamIdleTimeoutFor(p, nil, agent.New("root", "")))
 +		})
 +	}
 +}
@@ -779,36 +783,32 @@ index 000000000..e5be8abc8
 +	for _, value := range []string{"30m", "1800"} {
 +		var cfg latest.ModelConfig
 +		require.NoError(t, yaml.UnmarshalWithOptions([]byte("provider: openai\nmodel: m\nbase_url: http://127.0.0.1:8000/v1\nprovider_opts:\n  stream_idle_timeout: "+value+"\n"), &cfg, yaml.Strict()))
-+		assert.Equal(t, 30*time.Minute, streamIdleTimeoutFor(&configuredProvider{cfg: cfg}), value)
++		assert.Equal(t, 30*time.Minute, streamIdleTimeoutFor(&configuredProvider{cfg: cfg}, nil, agent.New("root", "")), value)
 +	}
 +}
 diff --git a/pkg/runtime/streaming.go b/pkg/runtime/streaming.go
-index 93b2d21aa..a8f5e973b 100644
+index fcd532161..e7b6fe37e 100644
 --- a/pkg/runtime/streaming.go
 +++ b/pkg/runtime/streaming.go
-@@ -36,10 +36,15 @@ const defaultStreamIdleTimeout = 5 * time.Minute
- // requests, which Google may queue for up to 15 minutes before the first byte.
- const flexStreamIdleTimeout = 15 * time.Minute
+@@ -19,8 +19,13 @@ import (
+ )
  
--// streamIdleTimeoutFor returns the idle timeout for p's streams. Only Gemini
--// Flex gets the longer window; every other provider and tier keeps the default.
-+// streamIdleTimeoutFor returns the idle timeout for p's streams. A positive
-+// provider_opts.stream_idle_timeout sets it (added by Agentry's build); else
-+// only Gemini Flex gets the longer window, and every other provider and tier
-+// keeps the default.
- func streamIdleTimeoutFor(p provider.Provider) time.Duration {
+ // streamIdleTimeoutFor resolves explicit target, entry and file settings in order.
++// A positive provider_opts.stream_idle_timeout on the model comes first (added
++// by Agentry's build).
+ func streamIdleTimeoutFor(p provider.Provider, stream chat.MessageStream, a *agent.Agent) time.Duration {
  	cfg := p.BaseConfig().ModelConfig
 +	if d := configuredStreamIdleTimeout(cfg.ProviderOpts); d > 0 {
 +		return d
 +	}
- 	if cfg.Provider == "google" && cfg.ProviderOpts["service_tier"] == "flex" {
- 		return flexStreamIdleTimeout
+ 	if target := dispatchedModelFrom(stream); target != nil && target.Config.ModelConfig.StreamIdleTimeout != nil {
+ 		return target.Config.ModelConfig.StreamIdleTimeout.Duration
  	}
 diff --git a/pkg/teamloader/teamloader.go b/pkg/teamloader/teamloader.go
-index b88d17d18..d05a56c3e 100644
+index 380450071..c0f707112 100644
 --- a/pkg/teamloader/teamloader.go
 +++ b/pkg/teamloader/teamloader.go
-@@ -466,7 +466,8 @@ func LoadWithConfig(ctx context.Context, agentSource config.Source, runConfig *c
+@@ -480,7 +480,8 @@ func LoadWithConfig(ctx context.Context, agentSource config.Source, runConfig *c
  			agent.WithMaxConsecutiveToolCalls(agentConfig.MaxConsecutiveToolCalls),
  			agent.WithMaxOldToolCallTokens(agentConfig.MaxOldToolCallTokens),
  			agent.WithMaxToolResultTokens(agentConfig.MaxToolResultTokens),

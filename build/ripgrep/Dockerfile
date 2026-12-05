@@ -14,8 +14,10 @@
 #   2. Default features only: no `pcre2`, so no C regex library is
 #      linked in. The dependency check below refuses a build whose tree names
 #      PCRE2 or a network client.
-#   3. Native builds only, one architecture per run. The binary is checked to
-#      be static.
+#   3. Native builds only, one architecture per run, with an explicit --target
+#      so that upstream's static-linking flags apply to the binary and not to
+#      the proc-macro crates built for the host. The binary is checked to be
+#      static.
 #
 # On 64-bit musl ripgrep links jemalloc (tikv-jemallocator), which its build
 # compiles from the vendored C source; that is upstream's own choice for musl
@@ -32,7 +34,7 @@
 # No `# syntax=` line: the Dockerfile frontend built into BuildKit reads this,
 # so no frontend image is pulled from a floating tag.
 
-ARG RUST_IMAGE=rust:1.99.1-alpine3.24
+ARG RUST_IMAGE=rust:1.100.1-alpine
 
 FROM ${RUST_IMAGE} AS builder
 # gcc, musl-dev and binutils (readelf) are in the base; make, which jemalloc's
@@ -49,8 +51,9 @@ COPY . ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
 	--mount=type=cache,target=/src/target \
 	set -eu; set -o pipefail; \
-	cargo build --locked --release --bin rg; \
-	cp target/release/rg /rg; \
+	triple=$(uname -m)-unknown-linux-musl; \
+	cargo build --locked --release --bin rg --target "$triple"; \
+	cp "target/$triple/release/rg" /rg; \
 	cargo tree --locked -p ripgrep -e normal --prefix none --format '{p}|{l}' \
 		| sed 's/ (\*)$//' | sort -u >/crates.txt; \
 	sed 's/ .*//' /crates.txt | sort -u >/deps.txt; \

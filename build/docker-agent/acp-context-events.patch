@@ -1,8 +1,8 @@
 diff --git a/pkg/acp/agent.go b/pkg/acp/agent.go
-index fafad4907..77ed5774a 100644
+index 18ffcf853..ba2a3a592 100644
 --- a/pkg/acp/agent.go
 +++ b/pkg/acp/agent.go
-@@ -941,6 +941,12 @@ func (a *Agent) runAgent(ctx context.Context, acpSess *Session) (stopReason acp.
+@@ -1008,6 +1008,12 @@ func (a *Agent) runAgent(ctx context.Context, acpSess *Session) (stopReason acp.
  			if err := a.handleMaxIterationsReached(ctx, acpSess, e); err != nil {
  				return "", err
  			}
@@ -16,10 +16,10 @@ index fafad4907..77ed5774a 100644
  	}
  
 diff --git a/pkg/acp/commands.go b/pkg/acp/commands.go
-index 375be933b..4149c4b69 100644
+index 2c209581b..574da266c 100644
 --- a/pkg/acp/commands.go
 +++ b/pkg/acp/commands.go
-@@ -181,6 +181,8 @@ func (a *Agent) compactSession(ctx context.Context, s *Session, instruction stri
+@@ -210,6 +210,8 @@ func (a *Agent) compactSession(ctx context.Context, s *Session, instruction stri
  			if e.Status == "completed" {
  				outcome = e.Outcome
  			}
@@ -340,10 +340,10 @@ index 5d31ff685..09463956c 100644
  	t.Parallel()
  	clock := &coldClock{t: coldStart}
 diff --git a/pkg/runtime/loop.go b/pkg/runtime/loop.go
-index 4b4155ce3..65c532d45 100644
+index 365e30103..18c68ebc5 100644
 --- a/pkg/runtime/loop.go
 +++ b/pkg/runtime/loop.go
-@@ -377,7 +377,7 @@ func (r *LocalRuntime) runStreamLoop(ctx context.Context, sess *session.Session,
+@@ -436,7 +436,7 @@ func (r *LocalRuntime) runStreamLoop(ctx context.Context, sess *session.Session,
  	// A cold-cache clear (added by Agentry's build) runs once per stream,
  	// before its first model request and any compaction, so it never
  	// changes the history inside a turn.

@@ -53,20 +53,20 @@ index 891c653e2..9df04cf27 100644
  		}
  	}
 diff --git a/pkg/runtime/loop.go b/pkg/runtime/loop.go
-index d0acacd50..919ded379 100644
+index 25532b3a8..1300050f5 100644
 --- a/pkg/runtime/loop.go
 +++ b/pkg/runtime/loop.go
-@@ -626,6 +626,9 @@ type loopState struct {
+@@ -752,6 +752,9 @@ type loopState struct {
+ 	finishReason chat.FinishReason
+ 	// idleRetry is shared by every turn and fallback attempt in this child run.
  	idleRetry *idleStreamRetryAllowance
- 	// route is non-nil only for hook-routed conversations.
- 	route *routeState
 +	// loopNudgeCount counts the loop-detector nudges given in this run
 +	// (added by Agentry's build).
 +	loopNudgeCount int
  }
  
- // emptyTurnWarning explains a terminal turn without a user-facing reply.
-@@ -944,35 +947,11 @@ func (r *LocalRuntime) runTurn(
+ // recordToolCalls counts a batch of tool calls and reports whether the model
+@@ -1206,34 +1209,11 @@ func (r *LocalRuntime) runTools(ctx context.Context, t *turn, answer *modelAnswe
  		r.reprobe(ctx, sess, a, agentTools, sessionSpan, events)
  	}
  
@@ -74,10 +74,10 @@ index d0acacd50..919ded379 100644
 +	// Check for degenerate tool call loops. A streak is not the end of the
 +	// run: the agent is told to reach its goal another way (added by
 +	// Agentry's build; upstream ends the run here).
- 	if ls.loopDetector.Record(res.Calls, loopSink.exemptCalls(res.Calls)...) {
+ 	if ls.recordToolCalls(answer.Calls, loopSink.exemptCalls(answer.Calls)...) {
 -		toolName := "unknown"
--		if len(res.Calls) > 0 {
--			toolName = res.Calls[0].Function.Name
+-		if len(answer.Calls) > 0 {
+-			toolName = answer.Calls[0].Function.Name
 -		}
 -		consecutive := ls.loopDetector.Consecutive()
 -		slog.WarnContext(ctx, "Repetitive tool call loop detected",
@@ -99,16 +99,15 @@ index d0acacd50..919ded379 100644
 -		sessionSpan.SetStatus(codes.Error, errMsg)
 -		events.Emit(ErrorWithCodeForSession(sess.ID, ErrorCodeLoopDetected, errMsg))
 -		r.notifyError(ctx, a, sess.ID, errMsg)
--		ls.loopDetector.Reset()
--		endReason = turnEndReasonLoopDetected
--		return turnExit
-+		r.nudgeLoop(ctx, sess, a, ls, res.Calls, sessionSpan, events)
+-		ls.resetToolCallCount()
+-		return turnExit, turnEndReasonLoopDetected, true
++		r.nudgeLoop(ctx, sess, a, ls, answer.Calls, sessionSpan, events)
  	}
  
  	// post_tool_use hook signalled run termination via a deny
 diff --git a/pkg/runtime/loop_nudge.go b/pkg/runtime/loop_nudge.go
 new file mode 100644
-index 000000000..f5acf41a4
+index 000000000..e00f71c64
 --- /dev/null
 +++ b/pkg/runtime/loop_nudge.go
 @@ -0,0 +1,85 @@
@@ -183,7 +182,7 @@ index 000000000..f5acf41a4
 +	consecutive := ls.loopDetector.Consecutive()
 +	earlier := ls.loopNudgeCount
 +	ls.loopNudgeCount++
-+	ls.loopDetector.Reset()
++	ls.resetToolCallCount()
 +	sess.AddMessage(session.ImplicitUserMessage(loopNudgeText(toolName, consecutive, earlier)))
 +
 +	slog.WarnContext(ctx, "Repetitive tool call loop detected; nudging the agent",

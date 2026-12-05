@@ -52,9 +52,9 @@ concurrency:
 # cosign's release and the SHA-256 of its linux binary, from the release's
 # cosign_checksums.txt.
 env:
-  COSIGN_VERSION: v3.1.4
-  COSIGN_SHA256: 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
-  COSIGN_SHA256_ARM64: ade83b7aac62e131cacfe96d958948b2150cc9efec46a570a2649b8e27dedad2
+  COSIGN_VERSION: v3.1.6
+  COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+  COSIGN_SHA256_ARM64: bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
 
 jobs:
   prepare:
@@ -73,7 +73,7 @@ jobs:
           exit 1
 
       # TODO: pin by commit SHA.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -138,7 +138,7 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
       IMAGE_TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -174,7 +174,7 @@ jobs:
           echo "${PLATFORM##*/}=$digest" >"digest/${PLATFORM##*/}"
           echo "pushed ${PLATFORM##*/} as $digest"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digest-${{ matrix.runner }}
           path: digest/
@@ -195,11 +195,11 @@ jobs:
       IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/codex.yaml@refs/heads/main
       ISSUER: https://token.actions.githubusercontent.com
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digest-*
           path: digest
@@ -246,7 +246,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/^CODEX_VERSION=//p' build/agentry-codex/source.env)
           row=$(printf 'agentry-codex\tghcr.io/blaktron/agentry-codex:%s\t%s\tbuild\t%s' "$IMAGE_TAG" "$DIGEST" \
-            "the Codex harness image: OpenAI's Codex CLI $version release binary (musl), verified against OpenAI's sigstore signature, on our alpine:3.24 mirror, uid 10001, amd64 and arm64, signed keyless by the codex workflow (agentry-cli images.harnessImages.codex, the default for a ChatGPT model sign-in)")
+            "the Codex harness image: OpenAI's Codex CLI $version release binary (musl), verified against OpenAI's sigstore signature, on our alpine:3.25 mirror, uid 10001, amd64 and arm64, signed keyless by the codex workflow (agentry-cli images.harnessImages.codex, the default for a ChatGPT model sign-in)")
           {
             echo "### agentry-codex:$IMAGE_TAG"
             echo
