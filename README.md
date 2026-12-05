@@ -55,7 +55,7 @@ list. Built images are listed with what they are built from.
 | `agentry-coder` | `debian:trixie-slim` + Debian's build tools and Python + Go + Node + the git hosts' CLIs and two scanners (`build/agentry-coder/`) | build | The Coding agent's toolchain, the image its exec container is built from, amd64 and arm64. |
 | `agentry-gog` | gog built from source (`build/gog/`) | build | The Google Workspace MCP server (`gog mcp`), amd64 and arm64, signed. |
 | `agentry-ms365` | Softeria's ms-365-mcp-server built from source (`build/ms365/`) | build | The Microsoft 365 and Outlook.com MCP server, its token cache sealed under a key the runner gives it, amd64 and arm64, signed. |
-| `agentry-docker-agent-src` | `docker/docker-agent` built from source (`build/docker-agent/`) | build | The default harness: Docker Agent built from a pinned commit with its cold-cache clear, long-runs, loop-nudge, length-recovery, compaction-reason, acp-usage and acp-context-events patches, amd64 and arm64, signed. Published beside the mirror so the two can be compared. |
+| `agentry-docker-agent-src` | `docker/docker-agent` built from source (`build/docker-agent/`) | build | The default harness: Docker Agent built from a pinned commit with its cold-cache clear, long-runs, loop-nudge, length-recovery, compaction-reason, acp-usage, acp-context-events and tool-result-limits patches, amd64 and arm64, signed. Published beside the mirror so the two can be compared. |
 | `agentry-minio` | `cgr.dev/chainguard/minio:latest` | mirror | The object store of the core's headless compose stack: MinIO, AGPL-3.0 (see `NOTICE` for its source). Not used by a run. |
 
 Mirrors used only as bases when building:
@@ -497,10 +497,11 @@ from a pinned digest instead of the floating `docker/mcp-gateway:v2`;
 `DOCKER_AGENT_DISABLE_DESKTOP_PROXY=1` is set; it builds Linux only, without
 upstream's cross-compilation stages, with the binary checked to be statically
 linked; otel's `otlptracegrpc` exporter is raised to the release that fixes the
-advisory reported against upstream's pin; and it carries seven patches,
+advisory reported against upstream's pin; and it carries eight patches,
 `cold-cache-clear.patch`, then `long-runs.patch`, then `loop-nudge.patch`,
 then `length-recovery.patch`, then `compaction-reason.patch`, then
-`acp-usage.patch`, then `acp-context-events.patch`.
+`acp-usage.patch`, then `acp-context-events.patch`, then
+`tool-result-limits.patch`.
 
 The patch adds one agent setting, `cold_cache_clear: {after, keep_turns,
 keep_browser, browser_tools, min_bytes}`. On the first model request of a turn
@@ -674,6 +675,18 @@ each clear. A skipped or failed compaction sends none. A client that does not
 know the methods ignores them, as ACP asks of any unrecognized extension
 notification. The image keeps `acp-context-events.patch` beside the other six.
 
+`tool-result-limits.patch` lets the environment set the oversized tool-result
+limits. Upstream replaces any filesystem, shell, background-job, MCP or a2a
+result over 50 KiB or 2,000 lines with an excerpt and bounds earlier results to
+the same 50 KiB in every request, and nothing a launcher passes changes either,
+so a model with a large context window still gets 50 KiB at a time. With the
+patch, `DOCKER_AGENT_TOOL_RESULT_MAX_BYTES` (1,024 to 64 MiB) sets the byte
+limit and the size of the excerpt kept, and `DOCKER_AGENT_TOOL_RESULT_MAX_LINES`
+(1 to 64 Mi) the line limit, for the large-result hook, the history bounding and
+the dispatcher's backstop alike. They are read once, at start. A value that is
+unset or out of bounds keeps upstream's limit, so a run that sets neither is
+unchanged. The image keeps `tool-result-limits.patch` beside the other seven.
+
 **Re-porting the patches on a commit bump.** Apply them in order to the new
 commit (`git apply --3way build/docker-agent/cold-cache-clear.patch`, commit,
 then `git apply --3way build/docker-agent/long-runs.patch`, commit, then
@@ -681,7 +694,8 @@ then `git apply --3way build/docker-agent/long-runs.patch`, commit, then
 `git apply --3way build/docker-agent/length-recovery.patch`, commit, then
 `git apply --3way build/docker-agent/compaction-reason.patch`, commit, then
 `git apply --3way build/docker-agent/acp-usage.patch`, commit, then
-`git apply --3way build/docker-agent/acp-context-events.patch`, in a clone at
+`git apply --3way build/docker-agent/acp-context-events.patch`, commit, then
+`git apply --3way build/docker-agent/tool-result-limits.patch`, in a clone at
 `UPSTREAM_COMMIT`), resolve what no longer matches, and run their tests there:
 `go test -tags no_audio -run 'ColdC|LastResponseAt' ./pkg/session
 ./pkg/runtime ./pkg/config/latest`, `go test -tags no_audio -run 'LongRun'
@@ -692,7 +706,8 @@ no_audio -run 'LoopNudge|RepeatedDatetimeReads|FailedRandomDrawsTriggerLoopDetec
 ./pkg/runtime`, `go test -tags no_audio -run 'TurnUsage|TestUsage'
 ./pkg/acp` and `go test -tags no_audio -run
 'ColdCacheClearIsReported|ReportsAppliedCompactions|ReportsAnAppliedCompaction|TestEventTypes'
-./pkg/runtime ./pkg/acp`. The first patch's hooks
+./pkg/runtime ./pkg/acp` and `go test -tags no_audio -run 'ToolResultLimitEnv'
+./pkg/hooks/builtins`. The first patch's hooks
 are the session's two history assemblies (`getMessages` and
 `CompactionInput`), the run loop's first model request (`runStreamLoop`,
 before its loop), the agent config's latest schema and the teamloader's agent
@@ -710,13 +725,15 @@ apply. The sixth's is the `TokenUsageEvent` case of the prompt loop in
 `pkg/acp/agent.go`. The seventh's are the first patch's
 `clearColdToolResults` and its call in `runStreamLoop`, the end of the prompt
 loop's event switch in `pkg/acp/agent.go`, and the `SessionCompactionEvent`
-case of `compactSession` in `pkg/acp/commands.go`. Write each back with `git diff --abbrev=9` against the tree
+case of `compactSession` in `pkg/acp/commands.go`. The eighth's is the
+constant block of `pkg/hooks/builtins/limit_large_tool_results.go`. Write each back with `git diff --abbrev=9` against the tree
 before it (`cold-cache-clear.patch` against upstream, `long-runs.patch` against
 the first patch's commit, `loop-nudge.patch` against the second's,
 `length-recovery.patch` against the third's, `compaction-reason.patch` against
 the fourth's, `acp-usage.patch` against the fifth's,
-`acp-context-events.patch` against the sixth's). The build
-applies all seven with `patch --fuzz=0`, so a hunk
+`acp-context-events.patch` against the sixth's, `tool-result-limits.patch`
+against the seventh's). The build
+applies all eight with `patch --fuzz=0`, so a hunk
 that moved fails the build rather than landing nearby, and runs their tests
 before the binary is built. It then runs the whole test suites of every
 package the patches change, so an upstream test a patch breaks fails the build
