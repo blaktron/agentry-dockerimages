@@ -937,8 +937,9 @@ checkRipgrep() {
 			exit 1
 		}
 	) || bad=1
-	if ! grep -q '^	cargo build --locked --release --bin rg;' "$RIPGREP_CTX/Dockerfile"; then
-		echo "$RIPGREP_CTX/Dockerfile: does not build rg with the default features (cargo build --locked --release --bin rg)"
+	# shellcheck disable=SC2016 # the Dockerfile's own $triple, matched literally
+	if ! grep -qF '	cargo build --locked --release --bin rg --target "$triple";' "$RIPGREP_CTX/Dockerfile"; then
+		echo "$RIPGREP_CTX/Dockerfile: does not build rg with the default features (cargo build --locked --release --bin rg --target ...)"
 		bad=1
 	elif grep -q -- '--features' "$RIPGREP_CTX/Dockerfile"; then
 		echo "$RIPGREP_CTX/Dockerfile: names --features; only the default features may be built"
@@ -2981,7 +2982,7 @@ breakCase() {
 	hostlinkextra) sed -i 's/^ARG PACKAGES="/&sshpass /' build/agentry-hostlink/Dockerfile ;;
 	hostlinkuser) sed -i '/^USER 10001:10001$/d' build/agentry-hostlink/Dockerfile ;;
 	ripgrepcommit) sed -i 's/^UPSTREAM_COMMIT=.*/UPSTREAM_COMMIT=master/' build/ripgrep/source.env ;;
-	ripgrepfeatures) sed -i 's/--bin rg;/--bin rg --features pcre2;/' build/ripgrep/Dockerfile ;;
+	ripgrepfeatures) sed -i 's/--bin rg --target/--bin rg --features pcre2 --target/' build/ripgrep/Dockerfile ;;
 	ripgreppcre) sed -i 's/for c in pcre2 pcre2-sys grep-pcre2 /for c in /' build/ripgrep/Dockerfile ;;
 	browsersha) sed -i 's/^CHROMIUM_SHA256_ARM64=.*/CHROMIUM_SHA256_ARM64=latest/' build/agentry-browser/source.env ;;
 	browserlock) sed -i 's/"@playwright\/mcp": "[^"]*"/"@playwright\/mcp": "latest"/' build/agentry-browser/package.json ;;
