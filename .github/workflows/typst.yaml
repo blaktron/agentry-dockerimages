@@ -42,8 +42,8 @@ concurrency:
 # cosign's release and the SHA-256 of its linux binary, from the release's
 # cosign_checksums.txt.
 env:
-  COSIGN_VERSION: v3.1.4
-  COSIGN_SHA256: 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+  COSIGN_VERSION: v3.1.6
+  COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
 
 jobs:
   prepare:
@@ -62,7 +62,7 @@ jobs:
           exit 1
 
       # TODO: pin by commit SHA.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -107,7 +107,7 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
       IMAGE_TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -124,7 +124,7 @@ jobs:
           OUT_DIR: typst-check
         run: ./scripts/check.sh --typst-image "ghcr.io/blaktron/agentry-typst:$IMAGE_TAG-${PLATFORM##*/}"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: render-${{ matrix.runner }}
@@ -141,7 +141,7 @@ jobs:
           echo "${PLATFORM##*/}=$digest" >"digest/${PLATFORM##*/}"
           echo "pushed ${PLATFORM##*/} as $digest"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digest-${{ matrix.runner }}
           path: digest/
@@ -162,11 +162,11 @@ jobs:
       IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/typst.yaml@refs/heads/main
       ISSUER: https://token.actions.githubusercontent.com
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digest-*
           path: digest

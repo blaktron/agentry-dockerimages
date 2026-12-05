@@ -14,7 +14,7 @@ terms are restated here.
 ### Docker Agent
 
     Upstream:   https://github.com/docker/docker-agent
-    Commit:     f5cb1d66d67e274c2ec7cd22726614d5fffe98e8  (tag v1.160.0)
+    Commit:     f2040185f1c06465d0a8130701f39f17a99d6aa9  (tag v1.170.1)
     Licence:    Apache-2.0
     Our image:  agentry-docker-agent-src
     Context:    build/docker-agent/
@@ -107,7 +107,7 @@ upstream component.
 ### gog
 
     Upstream:   https://github.com/openclaw/gogcli
-    Commit:     cbb7f01f76fa8a815aec4b21b64395d87e454bbb  (tag v0.47.1)
+    Commit:     a0e091ae3780db5206780de182d5033711f9b759  (tag v0.48.2)
     Licence:    MIT
     Our image:  agentry-gog
     Context:    build/gog/
@@ -123,7 +123,7 @@ own) keep their licences.
 ### ms-365-mcp-server
 
     Upstream:   https://github.com/Softeria/ms-365-mcp-server
-    Commit:     621135a175cbd9b8b98d083bcaafeb5b7d083c64  (tag v0.177.0)
+    Commit:     b7a41ad27708e0d4e22128fc0db4064844bb1b21  (tag v0.196.1)
     Licence:    MIT
     Our image:  agentry-ms365
     Context:    build/ms365/
@@ -221,12 +221,12 @@ naming them — see each upstream repository.
 | Our image | Upstream | Licence |
 |---|---|---|
 | `agentry-mcp-gateway` | `docker/mcp-gateway:v0.44.3` | see upstream |
-| `agentry-docker-agent` | `docker/docker-agent:1.160.0` | Apache-2.0 |
+| `agentry-docker-agent` | `docker/docker-agent:1.170.1` | Apache-2.0 |
 | `agentry-mcp-gateway-v2` | `docker/mcp-gateway:v2` | see upstream |
 | `agentry-golang-alpine` | `golang:1.27-alpine` | see upstream (Go: BSD-3; Alpine: MIT) |
 | `agentry-harness-golang` | `golang:1.27.4-alpine3.24` | see upstream (Go: BSD-3; Alpine: MIT) |
-| `agentry-alpine` | `alpine:3.24` | see upstream (Alpine Linux) |
-| `agentry-harness-alpine` | `alpine:3.24` | see upstream (Alpine Linux) |
+| `agentry-alpine` | `alpine:3.25` | see upstream (Alpine Linux) |
+| `agentry-harness-alpine` | `alpine:3.25` | see upstream (Alpine Linux) |
 | `agentry-node-alpine` | `node:22-alpine` | see upstream (Node.js: MIT) |
 | `agentry-node-alpine` | `node:24-alpine` | see upstream (Node.js: MIT) |
 | `agentry-node-alpine` | `node:26-alpine` | see upstream (Node.js: MIT) |
@@ -237,9 +237,9 @@ naming them — see each upstream repository.
 | `agentry-node-trixie` | `node:26-trixie-slim` | see upstream (Node.js: MIT; Debian trixie packages, each under its own licence) |
 | `agentry-golang-trixie` | `golang:1.27.4-trixie` | see upstream (Go: BSD-3; Debian trixie packages, each under its own licence) |
 | `agentry-debian` | `debian:trixie-slim` | see upstream (Debian trixie packages, each under its own licence) |
-| `agentry-cosign` | `ghcr.io/sigstore/cosign/cosign:v3.1.4` | see upstream (cosign: Apache-2.0) |
+| `agentry-cosign` | `ghcr.io/sigstore/cosign/cosign:v3.1.6` | see upstream (cosign: Apache-2.0) |
 | `agentry-kali-rolling` | `kalilinux/kali-rolling` | see upstream (Kali Linux; its packages' own licences) |
-| `agentry-rust-alpine` | `rust:1.99.1-alpine3.24` | see upstream (Rust: MIT or Apache-2.0; Alpine: MIT) |
+| `agentry-rust-alpine` | `rust:1.100.1-alpine` | see upstream (Rust: MIT or Apache-2.0; Alpine: MIT) |
 | `agentry-minio` | `cgr.dev/chainguard/minio:latest` | MinIO: GNU AGPL-3.0; its source is below |
 
 "See upstream" means this repository has not audited the full dependency licence
@@ -272,7 +272,7 @@ package database (`/var/lib/dpkg/status` on Debian and Kali,
 - Alpine (the `agentry-*alpine*` images, `agentry-codex`, `agentry-hostlink`,
   `agentry-files`): the package recipes (`APKBUILD`) and patches in
   https://github.com/alpinelinux/aports at the branch named for the
-  release in the image's `/etc/alpine-release`, for example `3.24-stable`;
+  release in the image's `/etc/alpine-release`, for example `3.25-stable`;
   each recipe names the upstream source archive it builds.
 
 ## Source of MinIO (agentry-minio)
@@ -283,12 +283,12 @@ licensed under the GNU Affero General Public License, version 3
 a separate service of the compose stack, and nothing of ours is linked into it.
 The binary in the pinned digest reports itself as:
 
-    minio version RELEASE.2026-10-23T20-06-51Z (commit-id=76c06ff1d2cc844050fdeb1d54bf8fa70db72278)
+    minio version RELEASE.2026-11-23T00-10-37Z (commit-id=dd3f3fa63fc9195fcd5b4d6d7e6f8524bc33c2b8)
 
 Its corresponding source:
 
-- MinIO at that commit: https://github.com/minio/minio/tree/76c06ff1d2cc844050fdeb1d54bf8fa70db72278
-  (upstream publishes no tag for `RELEASE.2026-10-23T20-06-51Z`; the commit
+- MinIO at that commit: https://github.com/minio/minio/tree/dd3f3fa63fc9195fcd5b4d6d7e6f8524bc33c2b8
+  (upstream publishes no tag for `RELEASE.2026-11-23T00-10-37Z`; the commit
   is the one the binary reports).
 - How Chainguard builds and packages it: the `minio` package recipe in
   https://github.com/wolfi-dev/os, and the image definition at
@@ -334,7 +334,7 @@ Each carries its licence, the GNU GPL version 2, as COPYING inside it.
 ## agentry-codex
 
     Upstream:   https://github.com/openai/codex
-    Release:    rust-v0.166.0 (commit 6ff1e1ca3b30fc8b914720681fcf5fe62e95f856)
+    Release:    rust-v0.174.0 (commit 2d42293d1d32079068f1e4ed8aa70fdbf146ec01)
     Licence:    Apache-2.0
     Our image:  agentry-codex
     Context:    build/agentry-codex/
@@ -370,7 +370,7 @@ OpenBSD or OpenSSH product.
 ## agentry-ripgrep
 
     Upstream:   https://github.com/BurntSushi/ripgrep
-    Commit:     e89fff89ac9af12e8d4ce9d5fd07beb408ca730f  (tag 15.2.0)
+    Commit:     669cb4c755db20b26c3af3d923c042ae224c7496  (tag 16.0.0)
     Licence:    Unlicense OR MIT
     Our image:  agentry-ripgrep
     Context:    build/ripgrep/
@@ -404,8 +404,8 @@ it, and under which terms:
   `build/agentry-browser/source.env`; their names and versions are recorded
   in `/etc/agentry/browser/packages`. Their source is in Debian's archive
   (see "Source of the GPL and LGPL packages").
-- **Chromium** 156.0.8078.73, Debian's `chromium` package
-  156.0.8078.73-1~deb13u1 (with `chromium-common`), built by Debian from the
+- **Chromium** 156.0.8078.114, Debian's `chromium` package
+  156.0.8078.114-1~deb13u1 (with `chromium-common`), built by Debian from the
   source of the Chromium open-source project
   (https://www.chromium.org/), installed unchanged in `/usr/lib/chromium/` and
   held to the package SHA-256s in `build/agentry-browser/source.env`.
@@ -417,7 +417,7 @@ it, and under which terms:
   (`chrome://credits`). It comes from Debian's main archive, which holds only
   free software, and carries no Widevine CDM. Its source: Debian's `chromium` source package at
   that version, from
-  https://snapshot.debian.org/package/chromium/156.0.8078.73-1~deb13u1/
+  https://snapshot.debian.org/package/chromium/156.0.8078.114-1~deb13u1/
   (or https://sources.debian.org/src/chromium/ while the version is current),
   which is Chromium's released source with Debian's patches. The build adds
   one file, the Chromium policy at
@@ -426,7 +426,7 @@ it, and under which terms:
   `node:26-trixie-slim` mirror: MIT, with the licences of the components it
   bundles; Node's `LICENSE` is at
   `/usr/share/licenses/agentry-browser/node/LICENSE`.
-- **`@playwright/mcp`** 0.0.83 and **`playwright-core`** 1.64.1 (with
+- **`@playwright/mcp`** 0.0.86 and **`playwright-core`** 1.64.1 (with
   `playwright` 1.64.1, which the build's `overrides` put in place of the
   prerelease the server names), copyright Microsoft Corporation: Apache-2.0, installed from the lockfile
   without change, in `/app`. Each package's `LICENSE` is under

@@ -1,8 +1,8 @@
 diff --git a/pkg/acp/agent.go b/pkg/acp/agent.go
-index cdb583f52..fafad4907 100644
+index 8f93a1046..18ffcf853 100644
 --- a/pkg/acp/agent.go
 +++ b/pkg/acp/agent.go
-@@ -922,7 +922,10 @@ func (a *Agent) runAgent(ctx context.Context, acpSess *Session) (stopReason acp.
+@@ -989,7 +989,10 @@ func (a *Agent) runAgent(ctx context.Context, acpSess *Session) (stopReason acp.
  
  		case *runtime.TokenUsageEvent:
  			if usage != nil {

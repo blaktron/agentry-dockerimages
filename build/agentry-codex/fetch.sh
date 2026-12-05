@@ -93,7 +93,7 @@ if [ "$(wc -c <"$out/codex")" -le "$at" ]; then
 	exit 1
 fi
 cp "$out/codex" "$work/tampered"
-byte=$(od -An -tu1 -j "$at" -N1 "$work/codex" | tr -d ' ')
+byte=$(od -An -tu1 -j "$at" -N1 "$out/codex" | tr -d ' ')
 # shellcheck disable=SC2059 # the format is the escaped byte itself
 printf "\\$(printf '%03o' $((255 - byte)))" | dd of="$work/tampered" bs=1 seek="$at" conv=notrunc status=none
 if cmp -s "$out/codex" "$work/tampered"; then

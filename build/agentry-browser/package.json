@@ -3,7 +3,7 @@
   "private": true,
   "description": "The browser server of the agentry-browser image: Microsoft's @playwright/mcp, pinned by package-lock.json",
   "dependencies": {
-    "@playwright/mcp": "0.0.83"
+    "@playwright/mcp": "0.0.86"
   },
   "overrides": {
     "playwright": "1.64.1",

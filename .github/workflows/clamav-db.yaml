@@ -47,8 +47,8 @@ defaults:
 # cosign's release and the SHA-256 of its linux binary, from the release's
 # cosign_checksums.txt.
 env:
-  COSIGN_VERSION: v3.1.4
-  COSIGN_SHA256: 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+  COSIGN_VERSION: v3.1.6
+  COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
 
 jobs:
   dispatch-on-main:
@@ -88,14 +88,14 @@ jobs:
           exit 1
 
       # TODO: pin by commit SHA.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Check the manifest, the scripts and the workflows
         run: ./scripts/check.sh
 
-      - uses: oras-project/setup-oras@005458ad77f1c8facd38a094e4af2e69e5607ff4 # v2.0.2
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
 
       # Anonymous, like every step before the push: freshclam and the check
       # run before this job holds a registry login.
@@ -109,7 +109,7 @@ jobs:
           fi
           echo "TAG=$tag" >>"$GITHUB_ENV"
 
-      # freshclam from Alpine 3.24, the files image's own base and ClamAV
+      # freshclam from Alpine 3.25, the files image's own base and ClamAV
       # version, run from our mirror of that base, into an empty directory.
       - name: Fetch the signature databases with freshclam
         run: |
