@@ -2942,7 +2942,6 @@ gogroot checkGog
 ms365commit checkMs365
 ms365scripts checkMs365
 ms365authtools checkMs365
-ms365openapi checkMs365
 ms365root checkMs365
 "
 # The shellcheck case appends a literal unexpanded variable on purpose.
