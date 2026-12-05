@@ -1,0 +1,125 @@
+diff --git a/pkg/hooks/builtins/limit_large_tool_results.go b/pkg/hooks/builtins/limit_large_tool_results.go
+index 960f302cd..4d054da9c 100644
+--- a/pkg/hooks/builtins/limit_large_tool_results.go
++++ b/pkg/hooks/builtins/limit_large_tool_results.go
+@@ -2,7 +2,9 @@ package builtins
+ 
+ import (
+ 	"fmt"
++	"os"
+ 	"slices"
++	"strconv"
+ 	"strings"
+ 	"unicode/utf8"
+ 
+@@ -18,12 +20,45 @@ import (
+ // filesystem to store the full result in.
+ const LimitLargeToolResults = "limit_large_tool_results"
+ 
++// The oversized-result limits. Agentry's build lets a process raise or lower
++// them through the environment, so that a launcher which knows the model's
++// context window can let a large window take large results whole:
++// DOCKER_AGENT_TOOL_RESULT_MAX_BYTES sets the byte limit (and the size of the
++// excerpt kept), DOCKER_AGENT_TOOL_RESULT_MAX_LINES the line limit. A value
++// that is not a whole number within toolResultLimitBounds keeps the default.
++var (
++	maxToolCallResultBytes       = toolResultLimitFromEnv(ToolResultMaxBytesEnv, defaultToolCallResultBytes, minToolResultBytes)
++	largeToolCallResultTailLines = toolResultLimitFromEnv(ToolResultMaxLinesEnv, defaultToolCallResultLines, 1)
++	largeToolCallResultTailBytes = maxToolCallResultBytes
++)
++
+ const (
+-	maxToolCallResultBytes       = 50 * 1024
+-	largeToolCallResultTailLines = 2000
+-	largeToolCallResultTailBytes = 50 * 1024
++	defaultToolCallResultBytes = 50 * 1024
++	defaultToolCallResultLines = 2000
++
++	// ToolResultMaxBytesEnv and ToolResultMaxLinesEnv name the variables that
++	// set the oversized-result limits (added by Agentry's build).
++	ToolResultMaxBytesEnv = "DOCKER_AGENT_TOOL_RESULT_MAX_BYTES"
++	ToolResultMaxLinesEnv = "DOCKER_AGENT_TOOL_RESULT_MAX_LINES"
++
++	// minToolResultBytes is the smallest byte limit the environment may
++	// set: below it the notice alone would not fit. maxToolResultLimit is
++	// the largest of either limit, so one result cannot exhaust memory.
++	minToolResultBytes = 1024
++	maxToolResultLimit = 64 << 20
+ )
+ 
++// toolResultLimitFromEnv reads a limit from the variable named env, or
++// returns def when it is unset or not a whole number from least to
++// maxToolResultLimit.
++func toolResultLimitFromEnv(env string, def, least int) int {
++	v, err := strconv.Atoi(strings.TrimSpace(os.Getenv(env)))
++	if err != nil || v < least || v > maxToolResultLimit {
++		return def
++	}
++	return v
++}
++
+ // largeResultCategories lists the tool categories whose results can be
+ // large even when their capture buffer is bounded, so they are subject
+ // to the oversized-result cap. filesystem and shell are the high-output
+diff --git a/pkg/hooks/builtins/tool_result_limit_env_test.go b/pkg/hooks/builtins/tool_result_limit_env_test.go
+new file mode 100644
+index 000000000..0d05fc98e
+--- /dev/null
++++ b/pkg/hooks/builtins/tool_result_limit_env_test.go
+@@ -0,0 +1,56 @@
++package builtins
++
++// Tests of the oversized-result limits set through the environment (added by
++// Agentry's build).
++
++import (
++	"strings"
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++)
++
++func TestToolResultLimitEnvReadsAWholeNumber(t *testing.T) {
++	t.Setenv(ToolResultMaxBytesEnv, " 800000 ")
++	assert.Equal(t, 800000, toolResultLimitFromEnv(ToolResultMaxBytesEnv, defaultToolCallResultBytes, minToolResultBytes))
++}
++
++func TestToolResultLimitEnvKeepsTheDefaultOtherwise(t *testing.T) {
++	for _, v := range []string{"", "abc", "1.5", "-1", "0", "1023", "67108865"} {
++		t.Setenv(ToolResultMaxBytesEnv, v)
++		assert.Equal(t, defaultToolCallResultBytes, toolResultLimitFromEnv(ToolResultMaxBytesEnv, defaultToolCallResultBytes, minToolResultBytes), "value %q", v)
++	}
++	t.Setenv(ToolResultMaxLinesEnv, "1")
++	assert.Equal(t, 1, toolResultLimitFromEnv(ToolResultMaxLinesEnv, defaultToolCallResultLines, 1))
++}
++
++// withToolResultLimits sets the limits as the environment would at start.
++func withToolResultLimits(t *testing.T, bytes, lines int) {
++	t.Helper()
++	b, l, tb := maxToolCallResultBytes, largeToolCallResultTailLines, largeToolCallResultTailBytes
++	t.Cleanup(func() { maxToolCallResultBytes, largeToolCallResultTailLines, largeToolCallResultTailBytes = b, l, tb })
++	maxToolCallResultBytes, largeToolCallResultTailLines, largeToolCallResultTailBytes = bytes, lines, bytes
++}
++
++func TestToolResultLimitEnvRaisedLimitPassesALargeResultWhole(t *testing.T) {
++	withToolResultLimits(t, 800_000, 30_000)
++	payload := strings.Repeat("a line of a large web page\n", 20_000) // 540,000 bytes, 20,000 lines
++	assert.False(t, largeToolResultLimitExceeded(payload))
++	assert.Equal(t, payload, BoundToolResult("mcp", "fetch", payload, "notice"))
++}
++
++func TestToolResultLimitEnvRaisedLimitStillBoundsALargerResult(t *testing.T) {
++	withToolResultLimits(t, 800_000, 30_000)
++	payload := strings.Repeat("x", 900_000)
++	assert.True(t, largeToolResultLimitExceeded(payload))
++	got := BoundToolResult("mcp", "fetch", payload, "notice")
++	assert.LessOrEqual(t, len(got), 800_000)
++	assert.Greater(t, len(got), defaultToolCallResultBytes)
++	assert.Contains(t, got, "limit 800000 bytes")
++}
++
++func TestToolResultLimitEnvLineLimitFollowsTheEnvironment(t *testing.T) {
++	withToolResultLimits(t, 800_000, 30_000)
++	assert.True(t, largeToolResultLimitExceeded(strings.Repeat("\n", 30_001)))
++	assert.False(t, largeToolResultLimitExceeded(strings.Repeat("\n", 2_001)))
++}

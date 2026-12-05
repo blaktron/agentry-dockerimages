@@ -99,9 +99,18 @@
 #      the runtime now emits as a `results_cleared` event (also printed by
 #      `run --exec --json`). A client that does not know the methods ignores
 #      them. Its tests run in the build.
+#  13. tool-result-limits.patch, applied with no fuzz after the seven, lets the
+#      environment set the oversized tool-result limits, which upstream fixes at
+#      50 KiB and 2,000 lines: DOCKER_AGENT_TOOL_RESULT_MAX_BYTES (1,024 to
+#      64 MiB) sets the byte limit and the size of the excerpt kept, and
+#      DOCKER_AGENT_TOOL_RESULT_MAX_LINES (1 to 64 Mi) the line limit, for the
+#      large-result hook, the history bounding of earlier results and the
+#      dispatcher's backstop alike. A value that is unset or out of bounds keeps
+#      upstream's limit, so a run that sets neither is unchanged. Its tests run
+#      in the build.
 #
 # The patches' files carry a note that Agentry's build adds or changes them, and
-# the image keeps the seven patches at /usr/share/doc/docker-agent/.
+# the image keeps the eight patches at /usr/share/doc/docker-agent/.
 #
 # Everything else matches upstream (packages, non-root user, /data and /work,
 # ENTRYPOINT), so the runner's conformance tests, recorded against the vendor
@@ -124,7 +133,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . ./
-COPY --from=agentry cold-cache-clear.patch long-runs.patch loop-nudge.patch length-recovery.patch compaction-reason.patch acp-usage.patch acp-context-events.patch /agentry/
+COPY --from=agentry cold-cache-clear.patch long-runs.patch loop-nudge.patch length-recovery.patch compaction-reason.patch acp-usage.patch acp-context-events.patch tool-result-limits.patch /agentry/
 # --fuzz=0: a hunk that no longer matches exactly fails the build rather than
 # landing somewhere near.
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/cold-cache-clear.patch
@@ -134,6 +143,7 @@ RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/length-recove
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/compaction-reason.patch
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/acp-usage.patch
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/acp-context-events.patch
+RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/tool-result-limits.patch
 RUN --mount=type=cache,target=/go/pkg/mod \
 	go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.47.0 && \
 	go mod verify
@@ -198,6 +208,13 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
 	go test -tags no_audio -count=1 -run 'ColdCacheClearIsReported|ReportsAppliedCompactions|ReportsAnAppliedCompaction|TestEventTypes' \
 	./pkg/runtime ./pkg/acp
+# tool-result-limits.patch's tests: a raised limit passes a large result
+# whole and still bounds a larger one, the line limit follows, and a value
+# outside the bounds keeps upstream's.
+RUN --mount=type=cache,target=/root/.cache/go-build \
+	--mount=type=cache,target=/go/pkg/mod \
+	go test -tags no_audio -count=1 -run 'ToolResultLimitEnv' \
+	./pkg/hooks/builtins
 # The whole suites of every package the patches touch, so an upstream test a
 # patch breaks fails the build too, not only the patches' own tests above.
 # git and jq (above) are for the worktree and hook tests. Left out: the tests
@@ -210,8 +227,8 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
 	go test -tags no_audio -count=1 \
 	-skip '^(TestLoadExamples|TestLoadLayaEvaluatorExample|TestRoutingExample_.*|TestRoutingCommandExample|TestAutoModelFallbackError|TestInstructionExpansion|TestOverrideModel|TestToolsetInstructions|TestWithPromptFiles)$' \
-	./pkg/acp ./pkg/agent ./pkg/config/latest ./pkg/modelerrors \
-	./pkg/runtime ./pkg/session ./pkg/teamloader
+	./pkg/acp ./pkg/agent ./pkg/config/latest ./pkg/hooks/builtins \
+	./pkg/modelerrors ./pkg/runtime ./pkg/session ./pkg/teamloader
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
 	set -ex; \
@@ -244,4 +261,4 @@ ENTRYPOINT ["/docker-agent"]
 LABEL org.opencontainers.image.title="docker-agent (built by Agentry)" \
 	org.opencontainers.image.source="https://github.com/docker/docker-agent" \
 	org.opencontainers.image.licenses="Apache-2.0" \
-	org.opencontainers.image.description="Docker Agent built by Agentry from a pinned upstream commit with its cold-cache clear, long-runs, loop-nudge, length-recovery, compaction-reason, acp-usage and acp-context-events patches, for the QuickAgent runtime's default harness"
+	org.opencontainers.image.description="Docker Agent built by Agentry from a pinned upstream commit with its cold-cache clear, long-runs, loop-nudge, length-recovery, compaction-reason, acp-usage, acp-context-events and tool-result-limits patches, for the QuickAgent runtime's default harness"
