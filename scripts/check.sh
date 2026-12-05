@@ -1365,6 +1365,19 @@ checkDockerAgent() {
 		echo "$DOCKER_AGENT_CTX/source.env: does not name acp-context-events.patch"
 		bad=1
 	fi
+	if [ ! -s "$DOCKER_AGENT_CTX/tool-result-limits.patch" ]; then
+		echo "$DOCKER_AGENT_CTX/tool-result-limits.patch: missing or empty"
+		bad=1
+	elif ! grep -q '^RUN patch -p1 --forward --fuzz=0 .*tool-result-limits\.patch' "$DOCKER_AGENT_CTX/Dockerfile"; then
+		echo "$DOCKER_AGENT_CTX/Dockerfile: does not apply tool-result-limits.patch with no fuzz"
+		bad=1
+	elif ! grep -q "go test .*-run 'ToolResultLimitEnv'" "$DOCKER_AGENT_CTX/Dockerfile"; then
+		echo "$DOCKER_AGENT_CTX/Dockerfile: does not run tool-result-limits.patch's tests"
+		bad=1
+	elif ! grep -q 'tool-result-limits\.patch' "$DOCKER_AGENT_CTX/source.env"; then
+		echo "$DOCKER_AGENT_CTX/source.env: does not name tool-result-limits.patch"
+		bad=1
+	fi
 	# Every Go package a patch changes has its whole suite run in the build,
 	# so an upstream test a patch breaks fails the build.
 	local suite pkgdir
@@ -1509,8 +1522,15 @@ dockerAgentImage() {
 		echo "FAIL the binary does not report compactions and clears over ACP (acp-context-events.patch)"
 		bad=1
 	fi
+	# The variable's name (tool-result-limits.patch); change it with it.
+	if grep -aq 'DOCKER_AGENT_TOOL_RESULT_MAX_BYTES' "$out/docker-agent"; then
+		echo "ok   the binary takes its tool-result limits from the environment"
+	else
+		echo "FAIL the binary does not take its tool-result limits from the environment (tool-result-limits.patch)"
+		bad=1
+	fi
 	local patch
-	for patch in cold-cache-clear.patch long-runs.patch loop-nudge.patch length-recovery.patch compaction-reason.patch acp-usage.patch acp-context-events.patch; do
+	for patch in cold-cache-clear.patch long-runs.patch loop-nudge.patch length-recovery.patch compaction-reason.patch acp-usage.patch acp-context-events.patch tool-result-limits.patch; do
 		if "${run[@]}" --entrypoint /bin/sh "$ref" -c "test -s /usr/share/doc/docker-agent/$patch"; then
 			echo "ok   the image keeps $patch at /usr/share/doc/docker-agent/"
 		else
