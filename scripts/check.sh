@@ -1378,6 +1378,17 @@ checkDockerAgent() {
 		echo "$DOCKER_AGENT_CTX/source.env: does not name tool-result-limits.patch"
 		bad=1
 	fi
+	# The image keeps every patch it applies beside the binary, for anyone
+	# auditing what was changed: the final stage copies each one.
+	local doccopy p
+	doccopy=$(grep '^COPY --from=agentry .* /usr/share/doc/docker-agent/$' "$DOCKER_AGENT_CTX/Dockerfile")
+	for p in "$DOCKER_AGENT_CTX"/*.patch; do
+		p=${p##*/}
+		if ! grep -qw -- "$p" <<<"$doccopy"; then
+			echo "$DOCKER_AGENT_CTX/Dockerfile: the final stage does not copy $p to /usr/share/doc/docker-agent/"
+			bad=1
+		fi
+	done
 	# Every Go package a patch changes has its whole suite run in the build,
 	# so an upstream test a patch breaks fails the build.
 	local suite pkgdir

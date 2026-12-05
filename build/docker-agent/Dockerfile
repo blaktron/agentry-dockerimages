@@ -253,7 +253,7 @@ ENV TERM=xterm-256color
 ENV DOCKER_AGENT_DISABLE_DESKTOP_PROXY=1
 COPY --from=gateway /docker-mcp /usr/local/lib/docker/cli-plugins/
 COPY --from=builder /docker-agent /docker-agent
-COPY --from=agentry cold-cache-clear.patch long-runs.patch loop-nudge.patch length-recovery.patch compaction-reason.patch acp-usage.patch acp-context-events.patch /usr/share/doc/docker-agent/
+COPY --from=agentry cold-cache-clear.patch long-runs.patch loop-nudge.patch length-recovery.patch compaction-reason.patch acp-usage.patch acp-context-events.patch tool-result-limits.patch /usr/share/doc/docker-agent/
 USER docker-agent
 WORKDIR /work
 ENTRYPOINT ["/docker-agent"]
