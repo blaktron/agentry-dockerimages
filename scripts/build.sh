@@ -208,7 +208,7 @@ if [ -n "$UPSTREAM_REPO" ]; then
 	buildargs+=(--build-context "agentry=$PWD/$ctx")
 else
 	echo "context $ctx"
-	cp -r "$ctx" "$work/src"
+	cp -R "$ctx" "$work/src"
 fi
 
 echo "build $dst${platformArgs[1]:+ (${platformArgs[1]})}"

@@ -15,7 +15,7 @@
 #   pandoc-cli               .docx .odt .epub .rtf  (pandoc --sandbox)
 #   poppler-utils            .pdf                   (pdftotext)
 #   tesseract-ocr, -data-eng images, English OCR    (tesseract)
-#   openjdk17-jre-headless   Apache Tika, added below, for detection and the long tail
+#   openjdk25-jre-headless   Apache Tika, added below, for detection and the long tail
 #   libarchive-tools         archives                (bsdtar, bsdcat)
 #   file                     content detection       (libmagic)
 #   clamav-scanner           the malware check       (clamscan)
@@ -35,12 +35,12 @@
 # PACKAGES, one `name-version` a line, so a receipt can name them.
 #
 # scripts/build.sh passes ALPINE_IMAGE as our digest-pinned mirror of
-# alpine:3.24, the runner image's own runtime base.
+# alpine:3.25, the runner image's own runtime base.
 
-ARG ALPINE_IMAGE=alpine:3.24
+ARG ALPINE_IMAGE=alpine:3.25
 
 FROM ${ALPINE_IMAGE}
-ARG PACKAGES="pandoc-cli poppler-utils tesseract-ocr tesseract-ocr-data-eng openjdk17-jre-headless libarchive-tools file clamav-scanner clamav-libunrar"
+ARG PACKAGES="pandoc-cli poppler-utils tesseract-ocr tesseract-ocr-data-eng openjdk25-jre-headless libarchive-tools file clamav-scanner clamav-libunrar"
 # The index fetch from Alpine's CDN fails now and then (about one try
 # in six from a sandbox host). `apk add --no-cache` fetches the indexes
 # itself, so the whole add is retried half a minute apart; a failure is never

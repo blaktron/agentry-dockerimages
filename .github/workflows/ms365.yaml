@@ -44,8 +44,8 @@ concurrency:
 # cosign's release and the SHA-256 of its linux binary, from the release's
 # cosign_checksums.txt.
 env:
-  COSIGN_VERSION: v3.1.4
-  COSIGN_SHA256: 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+  COSIGN_VERSION: v3.1.6
+  COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
 
 jobs:
   prepare:
@@ -63,7 +63,7 @@ jobs:
           echo "::error::dispatch this workflow from main; it pushes and signs public images"
           exit 1
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -106,7 +106,7 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
       IMAGE_TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -144,7 +144,7 @@ jobs:
           echo "${PLATFORM##*/}=$digest" >"digest/${PLATFORM##*/}"
           echo "pushed ${PLATFORM##*/} as $digest"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digest-${{ matrix.runner }}
           path: digest/
@@ -165,11 +165,11 @@ jobs:
       IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/ms365.yaml@refs/heads/main
       ISSUER: https://token.actions.githubusercontent.com
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digest-*
           path: digest
@@ -215,7 +215,7 @@ jobs:
         run: |
           set -euo pipefail
           row=$(printf 'agentry-ms365\tghcr.io/blaktron/agentry-ms365:%s\t%s\tbuild\t%s' "$IMAGE_TAG" "$DIGEST" \
-            "the Microsoft 365 and Outlook.com MCP server: Softeria's ms-365-mcp-server, built from its pinned upstream commit with Graph's OpenAPI documents pinned (build/ms365/), on our node:26-alpine mirror, uid 10001, its token cache sealed by /opt/agentry/cache-wrap under the runner's key, its account tools left out of stdio mode, amd64 and arm64, signed keyless by the ms365 workflow (agentry-cli images.ms365)")
+            "the Microsoft 365 and Outlook.com MCP server: Softeria's ms-365-mcp-server, built from its pinned upstream commit (build/ms365/), on our node:26-alpine mirror, uid 10001, its token cache sealed by /opt/agentry/cache-wrap under the runner's key, its account tools left out of stdio mode, amd64 and arm64, signed keyless by the ms365 workflow (agentry-cli images.ms365)")
           {
             echo "### agentry-ms365:$IMAGE_TAG"
             echo

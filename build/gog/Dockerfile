@@ -12,7 +12,7 @@
 #
 #   1. Every base is an ARG, and scripts/build.sh passes our digest-pinned
 #      mirror for each, so no mutable tag is resolved at build time. Upstream
-#      pins its Go builder by digest but resolves alpine:3.24 by tag, and
+#      pins its Go builder by digest but resolves alpine:3.25 by tag, and
 #      pulls its Dockerfile frontend from a tag.
 #   2. The build uses the project's release settings (its .goreleaser.yaml)
 #      rather than its Dockerfile's: GOTOOLCHAIN=local, GOFLAGS and GOWORK
@@ -28,14 +28,7 @@
 #   5. The runtime stage strips every setuid and setgid bit, and keeps gog's
 #      licence at /usr/share/licenses/gog/LICENSE.
 #   6. The image's labels name this build.
-#   7. golang.org/x/net is raised from upstream's v0.61.0 to v0.62.0 before
-#      the build, the release that fixes GO-2026-6860, which govulncheck
-#      reports as reachable through html.Parse in the Gmail compose text
-#      conversion (quadratic time on crafted HTML). `go get` raises only what
-#      that module requires, from the same proxy and checksum database as the
-#      rest of the build, and `go mod verify` follows; `go version -m
-#      /usr/local/bin/gog` shows the result.
-#   8. Upstream upgrades ca-certificates to a version it names, in the builder
+#   7. Upstream upgrades ca-certificates to a version it names, in the builder
 #      and in the runtime stage; here the runtime stage installs the
 #      current certificate package of its Alpine base's index.
 #
@@ -44,7 +37,7 @@
 # folder its documentation names as GOG_HOME, and the entrypoint.
 
 ARG GO_IMAGE=golang:1.27.4-alpine3.24
-ARG ALPINE_IMAGE=alpine:3.24
+ARG ALPINE_IMAGE=alpine:3.25
 
 FROM ${GO_IMAGE} AS build
 ENV CGO_ENABLED=0 \
@@ -60,7 +53,6 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY . .
-RUN go get golang.org/x/net@v0.62.0 && go mod verify
 ARG GIT_TAG
 ARG GIT_COMMIT
 RUN go build -trimpath \

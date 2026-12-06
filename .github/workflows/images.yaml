@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # TODO: pin by commit SHA.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The same check the ci workflow runs on every pull request.
       - name: Check the manifest, the scripts and the workflows

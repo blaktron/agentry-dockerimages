@@ -41,15 +41,15 @@ list. Built images are listed with what they are built from.
 | `agentry-mcp-gateway` | `docker/mcp-gateway` | mirror | The MCP gateway, started once per run: the run's tool plane. |
 | `agentry-docker-agent` | `docker/docker-agent` | mirror | The vendor's harness image, byte for byte, the default before the build from source; kept for comparison and for policies that pin it. |
 | `agentry-golang-alpine` | `golang:1.27-alpine` | mirror | Builds the runner image. |
-| `agentry-alpine` | `alpine:3.24` | mirror | The runner image's runtime base, and the base of the files and host link images. |
+| `agentry-alpine` | `alpine:3.25` | mirror | The runner image's runtime base, and the base of the files and host link images. |
 | `agentry-node-alpine` | `node:22-alpine`, `node:24-alpine`, `node:26-alpine` | mirror | Installs and runs the npm MCP servers a QuickAgent declares. |
 | `agentry-python-slim` | `python:3.15-slim-trixie`, `python:3.14-slim-trixie` | mirror | Installs and runs the PyPI MCP servers a QuickAgent declares (the default). Debian's glibc, so packages that publish only manylinux wheels install. |
 | `agentry-python-alpine` | `python:3.15-alpine`, `python:3.14-alpine` | mirror | The same on Alpine's musl, for runner policies that pin it. |
 | `agentry-unsafe-kali` | `kalilinux/kali-rolling` + `build/agentry-unsafe-kali/` | build | The base of the desktop's Unsafe Mode exec images, amd64 and arm64. |
-| `agentry-files` | `alpine:3.24` + `build/agentry-files/` | build | The decoders of the runner's file decode step (pandoc, pdftotext, tesseract, Tika, bsdtar, libmagic) and its malware check (clamscan), amd64 and arm64. |
+| `agentry-files` | `alpine:3.25` + `build/agentry-files/` | build | The decoders of the runner's file decode step (pandoc, pdftotext, tesseract, Tika, bsdtar, libmagic) and its malware check (clamscan), amd64 and arm64. |
 | `agentry-typst` | Typst, patched, plus the Noto fonts, the report designs' font families and the cmarker package (`build/typst/`) | build | The PDF renderer's files for `export_pdf`, files only, amd64 and arm64. |
-| `agentry-codex` | OpenAI's Codex CLI release binary on `alpine:3.24` (`build/agentry-codex/`) | build | The Codex harness image, used for a ChatGPT model sign-in, amd64 and arm64. |
-| `agentry-hostlink` | `alpine:3.24` + OpenSSH client (`build/agentry-hostlink/`) | build | The OpenSSH client the runner's host link reaches a target host with, amd64 and arm64. |
+| `agentry-codex` | OpenAI's Codex CLI release binary on `alpine:3.25` (`build/agentry-codex/`) | build | The Codex harness image, used for a ChatGPT model sign-in, amd64 and arm64. |
+| `agentry-hostlink` | `alpine:3.25` + OpenSSH client (`build/agentry-hostlink/`) | build | The OpenSSH client the runner's host link reaches a target host with, amd64 and arm64. |
 | `agentry-ripgrep` | ripgrep (`build/ripgrep/`) | build | The search engine for the tools server's `grep` and `glob`, files only, amd64 and arm64. |
 | `agentry-browser` | `debian:trixie-slim` + `@playwright/mcp` + Debian's Chromium (`build/agentry-browser/`) | build | The browser server for a QuickAgent that declares `capabilities.browser`, amd64 and arm64. |
 | `agentry-coder` | `debian:trixie-slim` + Debian's build tools and Python + Go + Node + the git hosts' CLIs and two scanners (`build/agentry-coder/`) | build | The Coding agent's toolchain, the image its exec container is built from, amd64 and arm64. |
@@ -63,10 +63,10 @@ Mirrors used only as bases when building:
 | Image | Source | Used by |
 |---|---|---|
 | `agentry-mcp-gateway-v2` | `docker/mcp-gateway:v2` | `build/docker-agent/`: the `docker-mcp` CLI plugin is copied from this digest. |
-| `agentry-harness-alpine` | `alpine:3.24` | `build/docker-agent/` and `build/gog/`: runtime base. |
+| `agentry-harness-alpine` | `alpine:3.25` | `build/docker-agent/` and `build/gog/`: runtime base. |
 | `agentry-harness-golang` | `golang:1.27.4-alpine3.24` | `build/docker-agent/` and `build/gog/`: compiler. |
 | `agentry-kali-rolling` | `kalilinux/kali-rolling` | `build/agentry-unsafe-kali/`: base. |
-| `agentry-rust-alpine` | `rust:1.99.1-alpine3.24` | `build/typst/` and `build/ripgrep/`: compiler, on the same Alpine as the runner image. |
+| `agentry-rust-alpine` | `rust:1.100.1-alpine` | `build/typst/` and `build/ripgrep/`: compiler, on Alpine 3.24, the newest the official Rust image is built on. |
 | `agentry-cosign` | `ghcr.io/sigstore/cosign/cosign` | `build/agentry-codex/`: verifies OpenAI's signature on the Codex binary. |
 | `agentry-debian` | `debian:trixie-slim` | `build/agentry-browser/` and `build/agentry-coder/`: base. |
 | `agentry-node-trixie` | `node:26-trixie-slim` | `build/agentry-browser/`: installs `@playwright/mcp` from its lockfile and supplies the image's `node`. `build/agentry-coder/`: supplies `node` and npm. |
@@ -80,7 +80,7 @@ building that context needs a `docker login ghcr.io` with read access.
 Each image is referenced by digest, for example:
 
 ```
-ghcr.io/blaktron/agentry-alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+ghcr.io/blaktron/agentry-alpine:3.25@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
 ```
 
 The runner's operator policy can point these at another registry or pin them
@@ -294,14 +294,14 @@ Unsafe Mode is described at <https://docs.secureagentry.net/agentry/unsafe-mode/
 
 ### agentry-files
 
-`alpine:3.24` with `pandoc-cli`, `poppler-utils`, `tesseract-ocr` with English
-data, Apache Tika (with `openjdk17-jre-headless`), `libarchive-tools`, `file`
+`alpine:3.25` with `pandoc-cli`, `poppler-utils`, `tesseract-ocr` with English
+data, Apache Tika (with `openjdk25-jre-headless`), `libarchive-tools`, `file`
 (libmagic) and `clamav-scanner` with `clamav-libunrar`, and their dependencies.
 There is no setuid or setgid file. `/etc/agentry/files/packages` lists the
 resolved versions. Tika is Apache's `tika-app` zip (the runnable jar and the
 `lib/` directory of parser jars its manifest names) unpacked in `/opt/tika`,
 with `/opt/tika/tika-app.jar` linking to the jar; the zip is pinned to Apache's
-SHA-512 and its wrapper bounds the heap to 512 MiB. Tika 4 runs on Java 17. The image holds no runner binary and no signature
+SHA-512 and its wrapper bounds the heap to 512 MiB. Tika 4 runs on Java 17 or later. The image holds no runner binary and no signature
 database; `clamscan` runs with no daemon, and `freshclam` is installed only
 because Alpine's package depends on it. `build/agentry-files/fixtures/` holds
 the documents and images the check decodes, and `expect.tsv` the phrase each
@@ -315,7 +315,7 @@ The decode step and the malware checks are described at
 
 The decode container has no network, so clamscan's signatures come from
 `ghcr.io/blaktron/agentry-clamav-db`. The `clamav-db` workflow runs
-`freshclam` from the `alpine:3.24` mirror into an empty directory, keeps
+`freshclam` from the `alpine:3.25` mirror into an empty directory, keeps
 exactly `main.cvd`, `daily.cvd` and `bytecode.cvd` (Cisco Talos's signed
 CVDs, which clamscan checks again as it loads them), checks them with the
 pinned files image and no network (`scripts/check.sh --clamav-db`), and pushes
@@ -330,7 +330,7 @@ as `COPYING` inside it, and the bundle passes each CVD on unmodified.
 
 Nothing is compiled. `build/agentry-codex/` puts OpenAI's release binary
 (`codex-<arch>-unknown-linux-musl` from the GitHub release `CODEX_TAG` in
-`source.env`), unmodified, on the `alpine:3.24` mirror, running as uid 10001.
+`source.env`), unmodified, on the `alpine:3.25` mirror, running as uid 10001.
 The fetch stage (`fetch.sh`) holds the tarball to its SHA-256; verifies the
 binary against OpenAI's `.sigstore` bundle with `verify.sh` (signer: OpenAI's
 `rust-release.yml` at `refs/tags/<CODEX_TAG>`, run at `CODEX_COMMIT`); proves
@@ -352,7 +352,7 @@ at <https://docs.secureagentry.net/runner/#model-sign-ins>.
 
 ### agentry-hostlink
 
-`alpine:3.24` with `openssh-client-default` (`ssh`), `openssh-client-common`
+`alpine:3.25` with `openssh-client-default` (`ssh`), `openssh-client-common`
 (`sftp`, `ssh-keyscan`, and `scp`, `ssh-add`, `ssh-agent` from the same
 package) and `openssh-keygen`, and their dependencies. `openssh-keysign`, the
 client's one setuid program, is not installed, and there is no setuid or
@@ -365,7 +365,7 @@ It runs as uid 10001 (`hostlink`). `ssh` will not start for a uid with no
 passwd entry, so running it as another uid needs a passwd line for that uid
 bound in; and `ssh` accepts a private key of mode 0600 only when the uid
 running it owns the file. The check runs against a throwaway OpenSSH server
-(the `alpine:3.24` mirror with `openssh-server`, built by the check) on an
+(the `alpine:3.25` mirror with `openssh-server`, built by the check) on an
 internal Docker network with no route out.
 
 Target hosts are described at
@@ -553,9 +553,10 @@ does not know the setting, and upstream's `TestSchemaMatchesGoTypes` in
   upstream's retries, so a summary can take up to sixteen calls before the
   compaction gives up. With a known window only upstream's retry runs.
 - **`provider_opts.stream_idle_timeout`.** A duration (`30m`) or a number of
-  seconds replaces the 5-minute limit on a model's silent stream. A server of
-  the person's own can take longer than that to send its first byte while it
-  reads a long prompt it has not cached.
+  seconds sets the limit on a model's silent stream, ahead of upstream's own
+  `stream_idle_timeout` model and agent settings (upstream's default is no
+  limit). A server of the person's own can take longer than the default to
+  send its first byte while it reads a long prompt it has not cached.
 - **`compaction_notes: <path>`.** An agent setting naming a notes file the
   agent keeps. Every compaction summary then ends with one sentence telling the
   agent to read that file before anything else and go on from where it says.
@@ -757,11 +758,9 @@ is started with `--allow-write`, and sending mail only with
 `--allow-gmail-send` too. It is built rather than mirrored because gog's own
 image is amd64 only and unsigned, and its Linux release binaries carry
 checksums and no signature. `build/gog/Dockerfile` lists how it differs
-from the project's own Dockerfile at that commit; it uses the digest-pinned Go and Alpine 3.24
+from the project's own Dockerfile at that commit; it uses the digest-pinned Go and Alpine
 mirrors, the project's release build settings (CGO off, `-trimpath`,
-`GOTOOLCHAIN=local`, module sums verified), raises `golang.org/x/net` to
-v0.62.0, the release that fixes GO-2026-6860 (quadratic time parsing
-crafted HTML, reachable through the Gmail compose text conversion), keeps its
+`GOTOOLCHAIN=local`, module sums verified), keeps its
 licence at `/usr/share/licenses/gog/LICENSE`, strips setuid and setgid bits,
 and otherwise matches upstream: uid 10001 (`gog`), `/persist/gogcli` for its
 documented `GOG_HOME`, and `gog` as the entrypoint.
@@ -777,8 +776,8 @@ builds amd64 and arm64 natively, checks each, joins them into one tag
 prints the `images.tsv` row. To move it: set the commit and tag in
 `source.env`, compare the project's Dockerfile at that commit with the
 differences `build/gog/Dockerfile` lists, run `govulncheck ./...` over the
-source (drop the `golang.org/x/net` raise once the
-project's own `go.mod` requires v0.62.0 or later), then `--gog-image` on a
+source (the linked `golang.org/x/net` must stay at v0.62.0 or later, the
+release that fixes GO-2026-6860), then `--gog-image` on a
 local build, and dispatch the workflow from `main`.
 
 ### agentry-ms365
@@ -788,12 +787,9 @@ local build, and dispatch the workflow from `main`.
 commit in `source.env`, for the Microsoft 365 and Outlook.com MCP server: mail,
 calendar, contacts and OneDrive over stdio, with the tools each switch allows
 named by `--enabled-tools`. It is built rather than taken from npm or the
-project's image because upstream's build downloads Microsoft Graph's OpenAPI
-documents and its code generator unpinned, so neither can be rebuilt to the
-same bytes, and neither is signed. `build/ms365/Dockerfile` lists how it
-differs from the project's own Dockerfile: the documents pinned by commit and
-sha256, the generator from `build/ms365/tools/`'s lockfile, every `npm ci`
-with scripts off, the account tools left out of stdio mode, the log on `/tmp`
+project's image because that image is not signed and resolves its base image
+by tag. `build/ms365/Dockerfile` lists how it differs from the project's own
+Dockerfile: every base pinned by digest, every `npm ci` with scripts off, the account tools left out of stdio mode, the log on `/tmp`
 at level error with the audit log off, and the token cache sealed by
 `/opt/agentry/cache-wrap` (`cache-wrap.mjs`) under the key in
 `MS365_CACHE_KEY`, which refuses to run without one. It runs as uid 10001
@@ -810,8 +806,8 @@ which names each known vulnerability in its runtime packages that does not
 reach a stdio server signed in by device code, and why; any other fails the
 build. To move it: set the commit and tag in `source.env`, compare the
 project's Dockerfile at that commit with the differences
-`build/ms365/Dockerfile` lists, re-pin Graph's documents, rebuild
-`tools/package-lock.json` if the generator moves, review `osv-scanner.toml`,
+`build/ms365/Dockerfile` lists (the project pins Graph's documents and its
+code generator itself), review `osv-scanner.toml`,
 then run `--ms365-image` on a local build, and dispatch the workflow from
 `main`.
 
