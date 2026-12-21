@@ -120,6 +120,26 @@ bases, the project's release build settings and its version ldflags
 The Alpine packages in the image (`ca-certificates`, `tzdata` and the base's
 own) keep their licences.
 
+### signal-cli
+
+    Upstream:   https://github.com/AsamK/signal-cli
+    Commit:     b948ee6656eeaffc2227e0d1c8a21a71d9e58e61  (tag v0.14.11)
+    Licence:    GPL-3.0-only
+    Our image:  agentry-signal-cli
+    Context:    build/signal-cli/
+
+Copyright the signal-cli authors, under the GNU General Public License,
+version 3 only; the licence is in the image at
+`/usr/share/licenses/signal-cli/LICENSE`. The image holds the release's native
+build as the project published it and the source of the commit, unchanged, at
+`/usr/src/signal-cli`. The binary links libsignal (AGPL-3.0, the version in
+`/usr/src/signal-cli/libsignal-version`) and the Java libraries listed in
+signal-cli's build files, each under its own licence; their source is at the
+addresses in `/usr/share/licenses/signal-cli/SOURCE`. The Debian packages in
+the image (the base's own) keep their licences. The image is a separate
+program from every other component of this repository and of Agentry: nothing
+of it is linked into them, so their licences are not affected by its.
+
 ### ms-365-mcp-server
 
     Upstream:   https://github.com/Softeria/ms-365-mcp-server

@@ -68,6 +68,12 @@
 #     the module sums verified, refuse a dynamically
 #     linked binary, strip setuid and setgid bits and
 #     run as gog; or the MCP probe is missing (build/gog).
+#   - the signal-cli image's source.env does not pin a 40-hex commit, a
+#     version tag, the signer's fingerprint and the GPL licence; its Dockerfile
+#     does not pin the release tarball by SHA-256 for that version, carry the
+#     licence and the source, strip setuid and setgid bits, run as uid 10001 or
+#     start the daemon on a Unix socket with received messages off standard
+#     output; or the RPC probe is missing (build/signal-cli).
 #   - the ms365 image's source.env does not pin a 40-hex commit and a
 #     version tag; its Dockerfile does not install every package with its
 #     scripts off, leave the account tools out of
@@ -81,7 +87,7 @@
 #
 # It pulls nothing and reads no credential, except in --unsafe-image,
 # --files-image, --typst-image, --codex-image, --hostlink-image,
-# --ripgrep-image, --browser-image, --coder-image, --gog-image and --ms365-image mode, which
+# --ripgrep-image, --browser-image, --coder-image, --gog-image, --signal-cli-image and --ms365-image mode, which
 # run the image they name.
 #
 # Usage:
@@ -224,6 +230,18 @@
 #       no account. Needs
 #       python3, file and timeout. PLATFORM asks for, and checks, one
 #       architecture.
+#   scripts/check.sh --signal-cli-image <ref>
+#       run a built agentry-signal-cli hardened: no network, every
+#       capability dropped, no new privileges, a read-only root, uid 10001.
+#       It fails unless `signal-cli --version` names source.env's release, no
+#       file is setuid or setgid, no sudo or SSH program is on the PATH, the
+#       licence, the source offer and the source are in the image, and the
+#       daemon it starts by default, driven over its Unix socket by
+#       build/signal-cli/check/rpc.py from a client container that shares the
+#       socket's volume, answers `version`, `listAccounts` (no account) and
+#       an unknown method, stops with exit 0 on SIGTERM and starts again on the
+#       same state volume. Needs python3 in the python mirror's image.
+#       PLATFORM asks for, and checks, one architecture.
 #   scripts/check.sh --ms365-image <ref>
 #       run a built agentry-ms365 hardened, as the runner runs its MCP
 #       server: no network, every capability dropped, no new privileges, a
@@ -2665,6 +2683,214 @@ gogImage() {
 	return "$bad"
 }
 
+SIGNAL_CTX=build/signal-cli
+
+# checkSignalCli holds the signal-cli image's context to its pins: source.env
+# names a 40-hex upstream commit, a v-prefixed version tag, the GPL licence
+# and the image built for amd64 alone (the release's native libsignal is
+# x86-64 only); the Dockerfile pins the release tarball by SHA-256 for the
+# version the tag names, carries the licence, the source and the written
+# offer, strips setuid and setgid bits and runs as uid 10001 in daemon mode
+# on a Unix socket with received messages off standard output; the RPC probe
+# is there.
+checkSignalCli() {
+	local bad=0 want tag sum
+	(
+		# shellcheck source=/dev/null
+		. "$SIGNAL_CTX/source.env"
+		[[ "${UPSTREAM_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || {
+			echo "$SIGNAL_CTX/source.env: UPSTREAM_COMMIT is not a 40-hex commit: ${UPSTREAM_COMMIT:-}"
+			exit 1
+		}
+		[[ "${UPSTREAM_TAG:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+			echo "$SIGNAL_CTX/source.env: UPSTREAM_TAG is not a version tag: ${UPSTREAM_TAG:-}"
+			exit 1
+		}
+		[[ "${SIGNER_FINGERPRINT:-}" =~ ^[0-9A-F]{40}$ ]] || {
+			echo "$SIGNAL_CTX/source.env: SIGNER_FINGERPRINT is not a 40-hex fingerprint"
+			exit 1
+		}
+		[ "${UPSTREAM_LICENSE:-}" = GPL-3.0-only ] || {
+			echo "$SIGNAL_CTX/source.env: UPSTREAM_LICENSE is not GPL-3.0-only"
+			exit 1
+		}
+		[ "${IMAGE_NAME:-}" = agentry-signal-cli ] && [ "${PLATFORMS:-}" = linux/amd64 ] || {
+			echo "$SIGNAL_CTX/source.env: want IMAGE_NAME=agentry-signal-cli and PLATFORMS=linux/amd64"
+			exit 1
+		}
+	) || bad=1
+	tag=$(sed -n 's/^UPSTREAM_TAG=v//p' "$SIGNAL_CTX/source.env")
+	want=$(sed -n 's/^ARG SIGNAL_CLI_VERSION=//p' "$SIGNAL_CTX/Dockerfile")
+	sum=$(sed -n 's/^ARG SIGNAL_CLI_SHA256=//p' "$SIGNAL_CTX/Dockerfile")
+	if [ -z "$tag" ] || [ "$want" != "$tag" ]; then
+		echo "$SIGNAL_CTX/Dockerfile: SIGNAL_CLI_VERSION is '$want', source.env's tag is v$tag"
+		bad=1
+	fi
+	if ! [[ "$sum" =~ ^[0-9a-f]{64}$ ]]; then
+		echo "$SIGNAL_CTX/Dockerfile: SIGNAL_CLI_SHA256 is not a SHA-256: $sum"
+		bad=1
+	fi
+	local line
+	# shellcheck disable=SC2016 # the Dockerfile's own ${...} is matched literally
+	for line in 'ADD --checksum=sha256:${SIGNAL_CLI_SHA256} https://github.com/AsamK/signal-cli/releases/download/v${SIGNAL_CLI_VERSION}/signal-cli-${SIGNAL_CLI_VERSION}-Linux-native.tar.gz /signal-cli.tar.gz' 'USER signal-cli' 'COPY --exclude=.git . /usr/src/signal-cli'; do
+		if ! grep -qxF -- "$line" "$SIGNAL_CTX/Dockerfile"; then
+			echo "$SIGNAL_CTX/Dockerfile: lacks the line: $line"
+			bad=1
+		fi
+	done
+	if ! grep -qF 'find / -xdev -type f -perm /6000 -exec chmod ug-s {} +' "$SIGNAL_CTX/Dockerfile"; then
+		echo "$SIGNAL_CTX/Dockerfile: does not strip setuid and setgid bits"
+		bad=1
+	fi
+	if ! grep -qxF 'CMD ["daemon", "--socket=/run/signal-cli/socket", "--no-receive-stdout"]' "$SIGNAL_CTX/Dockerfile"; then
+		echo "$SIGNAL_CTX/Dockerfile: does not start the daemon on a Unix socket with received messages off standard output"
+		bad=1
+	fi
+	if ! grep -qF 'uid 10001' "$SIGNAL_CTX/Dockerfile" || ! grep -qF -- '--uid 10001' "$SIGNAL_CTX/Dockerfile"; then
+		echo "$SIGNAL_CTX/Dockerfile: does not create uid 10001"
+		bad=1
+	fi
+	if [ ! -s "$SIGNAL_CTX/check/rpc.py" ]; then
+		echo "$SIGNAL_CTX: check/rpc.py is missing"
+		bad=1
+	fi
+	return "$bad"
+}
+
+# signalCliImage runs a built agentry-signal-cli hardened, as the runner will
+# run it: no network, every capability dropped, no new privileges, a
+# read-only root, the image's own user, its state and socket on volumes. It
+# fails unless the user is uid 10001, `signal-cli --version` names the
+# release, no file is setuid or setgid, no sudo or SSH program is on the PATH,
+# the licence, the source offer and the source are there, and the daemon
+# the image starts by default answers `version`, `listAccounts` (no account)
+# and an unknown method over its socket (check/rpc.py, run from a client
+# container that shares the socket's volume), stops with exit 0 on SIGTERM,
+# and starts again on the same state volume. The image is amd64 only: PLATFORM
+# asks for, and checks, one architecture.
+signalCliImage() {
+	local ref="$1" runtime="${CONTAINER:-docker}" got want arch id bad=0 version
+	checkSignalCli || return 1
+	# shellcheck source=/dev/null
+	. "$SIGNAL_CTX/source.env"
+	version="${UPSTREAM_TAG#v}"
+	# shellcheck disable=SC2054 # the commas are the tmpfs mount's options
+	local run=("$runtime" run --rm -i --network none --cap-drop ALL
+		--security-opt no-new-privileges --security-opt label=disable --read-only
+		--tmpfs /tmp:exec,mode=1777 --pids-limit 512 --memory 1g)
+	if [ -n "${PLATFORM:-}" ]; then
+		run+=(--platform "$PLATFORM")
+		want="${PLATFORM##*/}"
+		arch=$("${run[@]}" --entrypoint /bin/uname "$ref" -m </dev/null)
+		case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+		if [ "$arch" != "$want" ]; then
+			echo "FAIL $ref runs as $arch, not $want"
+			return 1
+		fi
+		echo "ok   architecture $arch"
+	fi
+	id=$("${run[@]}" --entrypoint /usr/bin/id "$ref" -u </dev/null)
+	if [ "$id" = 10001 ]; then
+		echo "ok   runs as uid 10001, not root"
+	else
+		echo "FAIL runs as uid '$id', not 10001"
+		bad=1
+	fi
+	got=$("${run[@]}" "$ref" --version </dev/null 2>&1) || got="(failed) $got"
+	if [ "$got" = "signal-cli $version" ]; then
+		echo "ok   signal-cli --version is $version, with no network and a read-only root"
+	else
+		echo "FAIL signal-cli --version: $got (want signal-cli $version)"
+		bad=1
+	fi
+	local suid f
+	if ! suid=$("${run[@]}" --user 0:0 --workdir / --entrypoint /usr/bin/find "$ref" / -xdev -type f -perm /6000 </dev/null); then
+		echo "FAIL the setuid and setgid scan did not finish"
+		bad=1
+	elif [ -n "$suid" ]; then
+		echo "FAIL a setuid or setgid file in the image:"
+		while IFS= read -r f; do echo "  $f"; done <<<"$suid"
+		bad=1
+	else
+		echo "ok   no setuid or setgid file"
+	fi
+	# shellcheck disable=SC2016 # expands in the container's shell
+	if got=$("${run[@]}" --entrypoint /bin/sh "$ref" -c 'for c in sudo doas su-exec ssh sshd scp sftp dropbear; do command -v "$c"; done; true' </dev/null) && [ -z "$got" ]; then
+		echo "ok   no sudo or SSH program on the PATH"
+	else
+		echo "FAIL on the PATH: $got"
+		bad=1
+	fi
+	# shellcheck disable=SC2016 # expands in the container's shell
+	if "${run[@]}" --entrypoint /bin/sh "$ref" -c 'd=/usr/share/licenses/signal-cli; grep -q "GNU GENERAL PUBLIC LICENSE" "$d/LICENSE" && grep -q "Version 3" "$d/LICENSE" && grep -q "libsignal" "$d/SOURCE" && grep -q "'"$UPSTREAM_COMMIT"'" "$d/SOURCE" && test -s /usr/src/signal-cli/build.gradle.kts && test -s /usr/src/signal-cli/libsignal-version && test ! -e /usr/src/signal-cli/.git' </dev/null; then
+		echo "ok   the GPL-3.0 licence, the source offer and the source at $UPSTREAM_COMMIT are in the image"
+	else
+		echo "FAIL the licence, the source offer or the source is missing from the image"
+		bad=1
+	fi
+
+	# The daemon the image starts by default, on named volumes for its state
+	# and its socket, asked from a client container that mounts the same
+	# volumes: the socket is for its own user.
+	local state sock name pyref
+	name="signal-cli-check-$$"
+	state="$name-state"
+	sock="$name-sock"
+	pyref="${REGISTRY:-ghcr.io/blaktron}/agentry-python-alpine:$(awk -F'\t' '$1 == "agentry-python-alpine" {sub(/^[^:]*:/, "", $2); print $2; exit}' images.tsv)"
+	"$runtime" volume create "$state" >/dev/null
+	"$runtime" volume create "$sock" >/dev/null
+	# shellcheck disable=SC2064 # expand now: the names are local
+	trap "'$runtime' rm -f '$name' >/dev/null 2>&1; '$runtime' volume rm -f '$state' '$sock' >/dev/null 2>&1" RETURN
+	local round
+	for round in first again; do
+		if ! "$runtime" run -d --name "$name" --network none --cap-drop ALL \
+			--security-opt no-new-privileges --security-opt label=disable --read-only \
+			--tmpfs /tmp:exec,mode=1777 --pids-limit 512 --memory 1g \
+			-v "$state:/var/lib/signal-cli" -v "$sock:/run/signal-cli" "$ref" >/dev/null; then
+			echo "FAIL the daemon did not start ($round start)"
+			bad=1
+			break
+		fi
+		if got=$("$runtime" run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+			--security-opt label=disable --read-only --user 10001:10001 -v "$sock:/run/signal-cli:ro" \
+			-v "$PWD/$SIGNAL_CTX/check/rpc.py:/rpc.py:ro" "$pyref" python3 -I /rpc.py /run/signal-cli/socket 60 2>&1); then
+			if [ "$(sed -n 's/^version //p' <<<"$got")" = "$version" ] && grep -qx 'accounts 0' <<<"$got" && grep -qx 'unknown -32601' <<<"$got"; then
+				echo "ok   ($round start) the daemon answers version $version, no accounts and -32601 for an unknown method over its socket"
+			else
+				echo "FAIL ($round start) the daemon's answers: $got"
+				bad=1
+			fi
+		else
+			echo "FAIL ($round start) the daemon did not answer over its socket: $got"
+			"$runtime" logs "$name" 2>&1 | tail -5 | sed 's/^/  /'
+			bad=1
+		fi
+		"$runtime" stop -t 30 "$name" >/dev/null
+		got=$("$runtime" inspect "$name" --format '{{.State.ExitCode}}')
+		if [ "$got" = 0 ]; then
+			echo "ok   ($round start) SIGTERM stops the daemon with exit 0"
+		else
+			echo "FAIL ($round start) the daemon stopped with exit $got on SIGTERM"
+			bad=1
+		fi
+		if [ "$round" = first ]; then
+			"$runtime" logs "$name" 2>&1 | grep -q 'Started JSON-RPC server on /run/signal-cli/socket' || {
+				echo "FAIL the daemon's log does not say it serves /run/signal-cli/socket"
+				bad=1
+			}
+		fi
+		"$runtime" rm "$name" >/dev/null
+	done
+	# shellcheck disable=SC2016 # expands in the container's shell
+	if "${run[@]}" -v "$state:/s:ro" --entrypoint /bin/sh "$ref" -c 'test -d /s/data && [ "$(stat -c %u /s/data)" = 10001 ]' </dev/null; then
+		echo "ok   the state volume holds the daemon's data directory, owned by uid 10001, across the restart"
+	else
+		echo "FAIL the state volume has no data directory owned by uid 10001"
+		bad=1
+	fi
+	return "$bad"
+}
+
 MS365_CTX=build/ms365
 
 # checkMs365 holds the ms365 image's context to its pins: source.env names a
@@ -2895,7 +3121,7 @@ ms365Image() {
 
 runAll() {
 	local bad=0 step
-	for step in checkManifest checkNotice checkScripts checkWorkflows checkBases checkUnsafe checkFiles checkTypst checkDockerAgent checkCodex checkHostlink checkRipgrep checkBrowser checkCoder checkGog checkMs365; do
+	for step in checkManifest checkNotice checkScripts checkWorkflows checkBases checkUnsafe checkFiles checkTypst checkDockerAgent checkCodex checkHostlink checkRipgrep checkBrowser checkCoder checkGog checkSignalCli checkMs365; do
 		if "$step"; then
 			echo "ok   $step"
 		else
@@ -2970,6 +3196,12 @@ coderfetch checkCoder
 gogcommit checkGog
 gogcgo checkGog
 gogroot checkGog
+signalcommit checkSignalCli
+signalsha checkSignalCli
+signalversion checkSignalCli
+signalroot checkSignalCli
+signalsource checkSignalCli
+signalsetuid checkSignalCli
 ms365commit checkMs365
 ms365scripts checkMs365
 ms365authtools checkMs365
@@ -3039,6 +3271,12 @@ breakCase() {
 	gogcommit) sed -i 's/^UPSTREAM_COMMIT=.*/UPSTREAM_COMMIT=main/' build/gog/source.env ;;
 	gogcgo) sed -i 's/^ENV CGO_ENABLED=0 \\$/ENV CGO_ENABLED=1 \\/' build/gog/Dockerfile ;;
 	gogroot) sed -i '/^USER gog$/d' build/gog/Dockerfile ;;
+	signalcommit) sed -i 's/^UPSTREAM_COMMIT=.*/UPSTREAM_COMMIT=main/' build/signal-cli/source.env ;;
+	signalsha) sed -i 's/^ARG SIGNAL_CLI_SHA256=.*/ARG SIGNAL_CLI_SHA256=latest/' build/signal-cli/Dockerfile ;;
+	signalversion) sed -i 's/^ARG SIGNAL_CLI_VERSION=.*/ARG SIGNAL_CLI_VERSION=0.0.1/' build/signal-cli/Dockerfile ;;
+	signalroot) sed -i '/^USER signal-cli$/d' build/signal-cli/Dockerfile ;;
+	signalsource) sed -i '/^COPY --exclude=.git \. \/usr\/src\/signal-cli$/d' build/signal-cli/Dockerfile ;;
+	signalsetuid) sed -i 's/find \/ -xdev -type f -perm \/6000 -exec chmod ug-s {} +/true/' build/signal-cli/Dockerfile ;;
 	ms365commit) sed -i 's/^UPSTREAM_COMMIT=.*/UPSTREAM_COMMIT=main/' build/ms365/source.env ;;
 	ms365scripts) sed -i 's/^RUN npm ci --ignore-scripts --no-audit --no-fund$/RUN npm ci --no-audit --no-fund/' build/ms365/Dockerfile ;;
 	ms365authtools) sed -i '/!this.options.appMode && Boolean(this.options.enableAuthTools);. src\/server.ts \\$/d' build/ms365/Dockerfile ;;
@@ -3133,6 +3371,13 @@ case "${1:-}" in
 	}
 	coderImage "$2"
 	;;
+--signal-cli-image)
+	[ $# -eq 2 ] || {
+		echo "usage: scripts/check.sh --signal-cli-image <ref>" >&2
+		exit 2
+	}
+	signalCliImage "$2"
+	;;
 --gog-image)
 	[ $# -eq 2 ] || {
 		echo "usage: scripts/check.sh --gog-image <ref>" >&2
@@ -3163,7 +3408,7 @@ case "${1:-}" in
 	;;
 '') runAll ;;
 *)
-	echo "usage: scripts/check.sh [--self-test | --unsafe-image <ref> | --files-image <ref> | --typst-image <ref> | --codex-image <ref> | --hostlink-image <ref> | --docker-agent-image <ref> | --ripgrep-image <ref> | --browser-image <ref> | --coder-image <ref> | --gog-image <ref> | --clamav-db <dir> <files-ref>]" >&2
+	echo "usage: scripts/check.sh [--self-test | --unsafe-image <ref> | --files-image <ref> | --typst-image <ref> | --codex-image <ref> | --hostlink-image <ref> | --docker-agent-image <ref> | --ripgrep-image <ref> | --browser-image <ref> | --coder-image <ref> | --gog-image <ref> | --signal-cli-image <ref> | --clamav-db <dir> <files-ref>]" >&2
 	exit 2
 	;;
 esac
