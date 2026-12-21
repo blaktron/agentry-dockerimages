@@ -54,6 +54,7 @@ list. Built images are listed with what they are built from.
 | `agentry-browser` | `debian:trixie-slim` + `@playwright/mcp` + Debian's Chromium (`build/agentry-browser/`) | build | The browser server for a QuickAgent that declares `capabilities.browser`, amd64 and arm64. |
 | `agentry-coder` | `debian:trixie-slim` + Debian's build tools and Python + Go + Node + the git hosts' CLIs and two scanners (`build/agentry-coder/`) | build | The Coding agent's toolchain, the image its exec container is built from, amd64 and arm64. |
 | `agentry-gog` | gog built from source (`build/gog/`) | build | The Google Workspace MCP server (`gog mcp`), amd64 and arm64, signed. |
+| `agentry-signal-cli` | signal-cli's pinned native release (`build/signal-cli/`) | build | The Signal messenger's JSON-RPC daemon, GPL-3.0, amd64, signed. |
 | `agentry-ms365` | Softeria's ms-365-mcp-server built from source (`build/ms365/`) | build | The Microsoft 365 and Outlook.com MCP server, its token cache sealed under a key the runner gives it, amd64 and arm64, signed. |
 | `agentry-docker-agent-src` | `docker/docker-agent` built from source (`build/docker-agent/`) | build | The default harness: Docker Agent built from a pinned commit with its cold-cache clear, long-runs, loop-nudge, length-recovery, compaction-reason, acp-usage, acp-context-events and tool-result-limits patches, amd64 and arm64, signed. Published beside the mirror so the two can be compared. |
 | `agentry-minio` | `cgr.dev/chainguard/minio:latest` | mirror | The object store of the core's headless compose stack: MinIO, AGPL-3.0 (see `NOTICE` for its source). Not used by a run. |
@@ -216,7 +217,7 @@ moved tags, mirrors every `mirror` row (or the named ones) and builds every
 context that has no `PLATFORMS`.
 
 Each built image that has `PLATFORMS` has a workflow of its own: `unsafe-kali`,
-`files`, `typst`, `codex`, `hostlink`, `ripgrep`, `browser`, `coder`, `docker-agent` and `gog`. They are
+`files`, `typst`, `codex`, `hostlink`, `ripgrep`, `browser`, `coder`, `docker-agent`, `gog` and `signal-cli`. They are
 dispatched by hand and refuse to run from any branch but `main`. Each:
 
 - mirrors its build-time base by digest, so the package exists and is public
@@ -235,7 +236,7 @@ sign the joined digest with cosign, keyless, as the workflow itself
 print the verify command in the run's summary.
 
 Verify a published digest, with the workflow named for the image (`files`,
-`typst`, `codex`, `hostlink`, `ripgrep`, `browser`, `coder`, `docker-agent` or `gog`):
+`typst`, `codex`, `hostlink`, `ripgrep`, `browser`, `coder`, `docker-agent`, `gog` or `signal-cli`):
 
 ```
 cosign verify ghcr.io/blaktron/agentry-<image>@<digest> \
@@ -779,6 +780,55 @@ differences `build/gog/Dockerfile` lists, run `govulncheck ./...` over the
 source (the linked `golang.org/x/net` must stay at v0.62.0 or later, the
 release that fixes GO-2026-6860), then `--gog-image` on a
 local build, and dispatch the workflow from `main`.
+
+### agentry-signal-cli
+
+`build/signal-cli/` packages [signal-cli](https://github.com/AsamK/signal-cli),
+the command line and JSON-RPC interface of the Signal messenger, as its own
+image. signal-cli is GPL-3.0 and the libsignal it links is AGPL-3.0, so it runs
+as a separate program in its own container and nothing of it is linked into
+another program. The image carries the licence, the source of the pinned
+commit (`/usr/src/signal-cli`) and a written source offer
+(`/usr/share/licenses/signal-cli/SOURCE`).
+
+The binary is the project's own Linux GraalVM release at the tag in
+`source.env`, taken by the SHA-256 in the Dockerfile (a download of any other
+bytes fails the build) and signed upstream by the key whose fingerprint
+`source.env` names. It is not rebuilt here: a rebuild would need GraalVM and
+Maven artefacts that nothing pins, so it would pin less than the release does.
+The release's native libsignal exists for x86-64 only, so the image is
+`linux/amd64`. The base is the digest-pinned Debian mirror; the binary needs
+only glibc and zlib.
+
+To use it:
+
+- It runs as uid 10001 (`signal-cli`) and starts the JSON-RPC daemon on the
+  Unix socket `/run/signal-cli/socket`, with received messages kept off its
+  standard output. Its own state, the linked account's keys and message
+  store, is in `/var/lib/signal-cli` (mode 0700, a volume); the socket's
+  directory `/run/signal-cli` is a volume too, so another container can mount
+  it. Only uid 10001 can connect to the socket. Other daemon modes and
+  commands take the same arguments as signal-cli: for example
+  `docker run -it -v state:/var/lib/signal-cli <image> link -n <device name>`
+  prints the `sgnl://linkdevice` link to show as a QR code.
+- The native build unpacks its libsignal library to a temporary directory and
+  loads it from there, so a read-only root needs `--tmpfs /tmp:exec`.
+- The daemon stops with exit 0 on SIGTERM. In `jsonRpc` mode (stdin and
+  stdout), the native build ends with a fatal error after the input closes, so
+  start the daemon, not that mode.
+
+`scripts/check.sh --signal-cli-image <ref>` runs it with no network, no
+capabilities and a read-only root, and asks the daemon `version`,
+`listAccounts` and an unknown method over its socket with
+`build/signal-cli/check/rpc.py`, from a second container that shares the
+socket's volume; the daemon must stop on SIGTERM with exit 0 and start again
+on the same state volume. The `signal-cli` workflow builds it, checks it,
+signs the digest keyless and prints the `images.tsv` row (tag
+`<signal-cli version>-<UTC date>.<run number>`). To move it: set the tag and
+its commit in `source.env`, set the version and the SHA-256 of the release's
+`Linux-native.tar.gz` in the Dockerfile after verifying its `.asc` signature
+against the fingerprint, build, run `--signal-cli-image`, and dispatch the
+workflow from `main`.
 
 ### agentry-ms365
 
