@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # Docker Agent, built from pinned upstream source.
 #
 #   upstream   github.com/docker/docker-agent
@@ -23,13 +21,13 @@
 #      without relying on that.
 #   4. Linux only: upstream's cross-compilation stages (tonistiigi/xx,
 #      crazymax/osxcross, zig, the darwin and windows paths) are dropped. The
-#      binary is still CGO with external linking, checked to be static, and
-#      built with -tags no_audio and the same version ldflags.
+#      binary is built with CGO off and the same version ldflags, as upstream's
+#      Linux stage does, and checked to be static.
 #   5. otel's otlptracegrpc exporter is raised before the build from v1.40.0
-#      to v1.47.0, the version of the rest of upstream's otel modules and the
-#      release that fixes the advisory govulncheck reports against upstream's
-#      pin. `go get` raises only what that module requires; the build records
-#      the result, and `go version -m /docker-agent` shows it.
+#      to v1.48.0, the version of upstream's otel core modules; v1.40.0 has an
+#      advisory govulncheck reports. `go get` raises only what that module
+#      requires; the build records the result, and `go version -m
+#      /docker-agent` shows it.
 #   6. cold-cache-clear.patch, applied with no fuzz before the build, adds the
 #      agent setting `cold_cache_clear: {after, keep_turns, keep_browser,
 #      browser_tools, min_bytes}`. On the first model request of a turn that
@@ -117,7 +115,7 @@
 # image, still apply. A run needs neither docker-cli nor the docker-mcp plugin;
 # removing them changes behaviour and needs a live run to confirm.
 
-ARG GO_IMAGE=golang:1.27.5-alpine3.24
+ARG GO_IMAGE=golang:1.27.5-alpine3.25
 ARG ALPINE_IMAGE=alpine:3.25
 ARG GATEWAY_IMAGE=docker/mcp-gateway:v2
 
@@ -125,10 +123,8 @@ ARG GATEWAY_IMAGE=docker/mcp-gateway:v2
 FROM ${GATEWAY_IMAGE} AS gateway
 
 FROM ${GO_IMAGE} AS builder
-# CGO needs a C compiler and the Go alpine images ship none. Upstream uses zig
-# from its xx toolchain; without xx, gcc with musl-dev is the usual Alpine pair
-# for static linking. The ldd check after the build confirms the result.
-RUN apk add --no-cache gcc musl-dev patch git jq
+# patch applies the patches; git and jq are for the test suites below.
+RUN apk add --no-cache patch git jq
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -145,17 +141,17 @@ RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/acp-usage.pat
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/acp-context-events.patch
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/tool-result-limits.patch
 RUN --mount=type=cache,target=/go/pkg/mod \
-	go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.47.0 && \
+	go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.48.0 && \
 	go mod verify
 ARG GIT_TAG
 ARG GIT_COMMIT
-ENV CGO_ENABLED=1
+ENV CGO_ENABLED=0
 # The patch's tests, on the pinned commit: the clear fires only on a turn's
 # first request after a cold gap, never inside a turn, keeps the newest turns
 # and browser results, never quotes a result, and sends the same bytes again.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'ColdC|LastResponseAt' \
+	go test -count=1 -run 'ColdC|LastResponseAt' \
 	./pkg/session ./pkg/runtime ./pkg/config/latest
 # long-runs.patch's tests: LM Studio's refusal is an overflow, a stated window
 # is read, an overflow with no known window compacts with no error event, an
@@ -164,7 +160,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # added once, only when a single-line notes file is named.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'LongRun' \
+	go test -count=1 -run 'LongRun' \
 	./pkg/modelerrors ./pkg/runtime ./pkg/config/latest
 # loop-nudge.patch's tests: a streak nudges the agent and the run goes on, the
 # next request ends with the nudge after the call's result, every streak is
@@ -174,7 +170,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # expected a streak to end the run now expect the nudge.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'LoopNudge|RepeatedDatetimeReads|FailedRandomDrawsTriggerLoopDetection' \
+	go test -count=1 -run 'LoopNudge|RepeatedDatetimeReads|FailedRandomDrawsTriggerLoopDetection' \
 	./pkg/runtime
 # length-recovery.patch's tests: a cut answer, a cut call and reasoning until
 # the limit leave the conversation and the run goes on, the next request ends
@@ -183,21 +179,21 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # is unchanged, and the setting off is upstream.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'LengthRecovery' \
+	go test -count=1 -run 'LengthRecovery' \
 	./pkg/runtime ./pkg/config/latest
 # compaction-reason.patch's tests: a threshold, an overflow and a manual
 # compaction each complete with their reason, a skipped one too, the started
 # event carries none, and a background compaction completes as a threshold one.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'CompactionReason' \
+	go test -count=1 -run 'CompactionReason' \
 	./pkg/runtime
 # acp-usage.patch's tests: a prompt's usage goes out with size 0 and the
 # session's tokens when the window is unknown, as before when it is known, and
 # the upstream usage tests (the one it changes, and /usage's) still pass.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'TurnUsage|TestUsage' \
+	go test -count=1 -run 'TurnUsage|TestUsage' \
 	./pkg/acp
 # acp-context-events.patch's tests: a cold-cache clear emits one
 # results_cleared event and a warm turn none, a prompt sends one notification
@@ -206,34 +202,30 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # applied, and the event registry knows the new event.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'ColdCacheClearIsReported|ReportsAppliedCompactions|ReportsAnAppliedCompaction|TestEventTypes' \
+	go test -count=1 -run 'ColdCacheClearIsReported|ReportsAppliedCompactions|ReportsAnAppliedCompaction|TestEventTypes' \
 	./pkg/runtime ./pkg/acp
 # tool-result-limits.patch's tests: a raised limit passes a large result
 # whole and still bounds a larger one, the line limit follows, and a value
 # outside the bounds keeps upstream's.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 -run 'ToolResultLimitEnv' \
+	go test -count=1 -run 'ToolResultLimitEnv' \
 	./pkg/hooks/builtins
 # The whole suites of every package the patches touch, so an upstream test a
 # patch breaks fails the build too, not only the patches' own tests above.
-# git and jq (above) are for the worktree and hook tests. Left out: the tests
-# that read files upstream's .dockerignore keeps out of the build context,
-# examples/*.yaml (TestLoadExamples, TestLoadLayaEvaluatorExample,
-# TestRoutingExample_*, TestRoutingCommandExample) and pkg/teamloader/testdata
-# (TestAutoModelFallbackError, TestInstructionExpansion, TestOverrideModel,
-# TestToolsetInstructions, TestWithPromptFiles).
+# git and jq (above) are for the worktree and hook tests; the files the tests
+# read (examples/, testdata/) are in the context, because this build has its
+# own Dockerfile.dockerignore.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
-	go test -tags no_audio -count=1 \
-	-skip '^(TestLoadExamples|TestLoadLayaEvaluatorExample|TestRoutingExample_.*|TestRoutingCommandExample|TestAutoModelFallbackError|TestInstructionExpansion|TestOverrideModel|TestToolsetInstructions|TestWithPromptFiles)$' \
+	go test -count=1 \
 	./pkg/acp ./pkg/agent ./pkg/config/latest ./pkg/hooks/builtins \
 	./pkg/modelerrors ./pkg/runtime ./pkg/session ./pkg/teamloader
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	--mount=type=cache,target=/go/pkg/mod \
 	set -ex; \
-	go build -trimpath -tags no_audio \
-	-ldflags "-s -w -linkmode=external -extldflags '-static' \
+	go build -trimpath \
+	-ldflags "-s -w \
 	  -X 'github.com/docker/docker-agent/pkg/version.Version=${GIT_TAG}' \
 	  -X 'github.com/docker/docker-agent/pkg/version.Commit=${GIT_COMMIT}'" \
 	-o /docker-agent .

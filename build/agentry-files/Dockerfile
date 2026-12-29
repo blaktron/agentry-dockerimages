@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # agentry-files: the files image, the decoders the runner's decode step runs
 # over a run's documents before any agent starts.
 #
@@ -57,8 +55,8 @@ RUN for try in 1 2 3 4 5; do \
 # directory of parser jars its manifest names, as Apache publishes them in one
 # zip. Pin the Apache release by SHA-512; a mirror returning different bytes
 # fails the build. /opt/tika/tika-app.jar is the path the decode step runs.
-ARG TIKA_VERSION=4.2.0
-ARG TIKA_SHA512=a9966e238fc0178a4ba3e7dd870c7b59894a16ec7759fc5582d62d0ecf9006b84e8ec97270ec2c3c0171acd57ef6ed351d55fa6884a4e52f2635fd148652bf0f
+ARG TIKA_VERSION=4.3.0
+ARG TIKA_SHA512=f5a54606a384f9658c33227630e7daa40589cfc74d852749c726a8bfbbcf6bb6566f4cb77880c1697b7e0eed3f1d5fa510bb1ffc9249793282b8239513036a61
 ADD https://archive.apache.org/dist/tika/${TIKA_VERSION}/tika-app-${TIKA_VERSION}.zip /tmp/tika-app.zip
 RUN echo "$TIKA_SHA512  /tmp/tika-app.zip" | sha512sum -c - \
     && mkdir -p /opt/tika \

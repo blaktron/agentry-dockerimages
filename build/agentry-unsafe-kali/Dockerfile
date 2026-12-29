@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # agentry-unsafe-kali: the base of the desktop's Unsafe Mode exec images.
 #
 # A lean Kali Linux (kali-rolling) with ca-certificates, python3 and Python's

@@ -1,0 +1,5 @@
+# What this build leaves out of the upstream tree. BuildKit reads this file in
+# place of upstream's .dockerignore, which drops every _test.go file and the
+# examples: the patches change tests, and the build runs the suites of every
+# package they touch.
+.git

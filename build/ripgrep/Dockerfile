@@ -34,7 +34,7 @@
 # No `# syntax=` line: the Dockerfile frontend built into BuildKit reads this,
 # so no frontend image is pulled from a floating tag.
 
-ARG RUST_IMAGE=rust:1.100.1-alpine
+ARG RUST_IMAGE=rust:1.101.0-alpine
 
 FROM ${RUST_IMAGE} AS builder
 # gcc, musl-dev and binutils (readelf) are in the base; make, which jemalloc's
