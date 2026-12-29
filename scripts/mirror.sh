@@ -30,6 +30,18 @@ want() {
 	return 1
 }
 
+# hubMirror prints where mirror.gcr.io serves a Docker Hub reference, and
+# fails for a reference on any other registry.
+hubMirror() {
+	case "${1%%/*}" in
+	*.*) return 1 ;;
+	esac
+	case "$1" in
+	*/*) echo "mirror.gcr.io/$1" ;;
+	*) echo "mirror.gcr.io/library/$1" ;;
+	esac
+}
+
 copied=0
 failed=0
 
@@ -55,7 +67,11 @@ while IFS=$'\t' read -r name upstream digest kind _role; do
 	echo "    upstream  ${src}"
 	echo "    ours      ${dst}"
 
-	if ! docker buildx imagetools create -t "$dst" "$src"; then
+	# Docker Hub refuses anonymous reads past its rate limit. Google's
+	# pull-through mirror serves the same bytes under the same digest, and
+	# the digest is checked below whichever answered.
+	if ! docker buildx imagetools create -t "$dst" "$src" &&
+		! { hub="$(hubMirror "$src")" && docker buildx imagetools create -t "$dst" "$hub"; }; then
 		echo "FAIL  $name: copy failed" >&2
 		failed=$((failed + 1))
 		continue
