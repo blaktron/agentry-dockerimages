@@ -32,6 +32,11 @@ it must pass before you push. Given an image reference, it also checks a
 built image. `scripts/pin.sh` reports upstream tags whose digest has moved,
 and `scripts/build.sh <name>` builds a context in `build/`.
 
+`scripts/scan.sh` refuses an image with a known vulnerability its context does
+not name, and an image workflow stops there. [When the scan stops an image
+workflow](README.md#mirror-pin-build-and-check) says how to take the fix, or
+how to list an advisory that has none.
+
 ## The rules that matter
 
 **Everything is pinned.** An upstream image is referenced by digest, and a
