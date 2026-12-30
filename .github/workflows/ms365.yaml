@@ -13,10 +13,9 @@
 # Each architecture is built natively, amd64 on ubuntu-latest and arm64 on
 # ubuntu-24.04-arm, and run hardened (scripts/check.sh --ms365-image: no
 # network, uid 10001, the version, each switch combination's tools and
-# scopes, the cache keeper) and scanned with OSV-Scanner against
-# build/ms365/osv-scanner.toml before it is pushed: a known vulnerability in
-# its runtime packages that the file does not name, with why it does not
-# reach, fails the build. Each build job hands the merge the digest it
+# scopes, the cache keeper) and scanned (scripts/scan.sh) before it is
+# pushed: a known vulnerability in its packages that build/ms365/ does not
+# name fails the build. Each build job hands the merge the digest it
 # pushed, never a tag: the merge joins those digests, holds the joined index
 # to listing exactly them, checks it by digest, and signs that same digest
 # with cosign, keyless, as this workflow on main (id-token: write, in that job
@@ -121,18 +120,8 @@ jobs:
       - name: Run it hardened, as the runner runs its MCP server
         run: ./scripts/check.sh --ms365-image "ghcr.io/blaktron/agentry-ms365:$IMAGE_TAG-${PLATFORM##*/}"
 
-      - name: Scan its runtime packages with OSV-Scanner
-        run: |
-          set -euo pipefail
-          . build/agentry-coder/source.env
-          arch=${PLATFORM##*/}
-          sum=$OSV_SCANNER_SHA256_AMD64
-          [ "$arch" = arm64 ] && sum=$OSV_SCANNER_SHA256_ARM64
-          .github/scripts/fetch-tool.sh "https://github.com/google/osv-scanner/releases/download/v$OSV_SCANNER_VERSION/osv-scanner_linux_$arch" "$sum" osv-scanner
-          chmod +x osv-scanner
-          docker save "ghcr.io/blaktron/agentry-ms365:$IMAGE_TAG-$arch" -o image.tar
-          ./osv-scanner scan image --config build/ms365/osv-scanner.toml --archive image.tar
-          rm -f image.tar osv-scanner
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh ms365 "ghcr.io/blaktron/agentry-ms365:$IMAGE_TAG-${PLATFORM##*/}"
 
       - name: Push this architecture and record the digest it pushed
         run: |

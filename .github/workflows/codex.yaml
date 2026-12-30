@@ -164,6 +164,9 @@ jobs:
       - name: Run it hardened with no network, and verify the binary in it again
         run: ./scripts/check.sh --codex-image "ghcr.io/blaktron/agentry-codex:$IMAGE_TAG-${PLATFORM##*/}"
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh agentry-codex "ghcr.io/blaktron/agentry-codex:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail

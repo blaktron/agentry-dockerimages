@@ -119,6 +119,9 @@ jobs:
       - name: Run it hardened, as the runner runs a harness
         run: ./scripts/check.sh --docker-agent-image "ghcr.io/blaktron/agentry-docker-agent-src:$IMAGE_TAG-${PLATFORM##*/}"
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh docker-agent "ghcr.io/blaktron/agentry-docker-agent-src:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail

@@ -8,6 +8,11 @@
 # our mirror's tag and the pinned digest together, so a moved tag in our
 # registry cannot change it either.
 #
+# The base an image ends on (its Dockerfile's last FROM) is taken with its
+# packages at the ones its Alpine release serves now: a base image is rebuilt
+# less often than its packages are. A Debian or Kali image takes its packages
+# in its own Dockerfile, from the archive or the snapshot it names.
+#
 # A context's source.env says what it builds:
 #   UPSTREAM_REPO, UPSTREAM_COMMIT, UPSTREAM_TAG   an upstream repository to
 #       clone at a pinned commit (build/docker-agent/, build/typst/,
@@ -165,6 +170,24 @@ ourRef() {
 	echo "$REGISTRY/$mirrored:${1##*:}@$digest"
 }
 
+# current <ref> <key> builds the base <ref> with its Alpine packages upgraded,
+# as a local image, and prints its name. A base without apk is left as it is.
+current() {
+	local tag="agentry-current/$name:$2${platformArgs[1]:+-${platformArgs[1]##*/}}"
+	tag="$(tr '[:upper:]' '[:lower:]' <<<"$tag")"
+	docker build --no-cache "${platformArgs[@]}" --build-arg "BASE=$1" --tag "$tag" - >&2 <<'DOCKERFILE'
+ARG BASE
+FROM ${BASE}
+RUN if [ -x /sbin/apk ]; then apk upgrade --no-cache; fi
+DOCKERFILE
+	echo "$tag"
+}
+
+# The bases.env key of the base the image ends on; none for one that ends on
+# scratch and holds only files.
+# shellcheck disable=SC2016 # the $ is the Dockerfile's own
+last=$(sed -nE 's/^FROM[[:space:]]+(.*[[:space:]])?(\$\{[A-Z_]+\}|scratch)([[:space:]].*)?$/\2/p' "$ctx/Dockerfile" | tail -n 1 | tr -d '${}')
+
 missing=""
 buildargs=()
 while IFS='=' read -r key upstream; do
@@ -174,8 +197,12 @@ while IFS='=' read -r key upstream; do
 	upstream="${upstream%%#*}"
 	upstream="$(echo "$upstream" | tr -d '[:space:]')"
 	if ref=$(ourRef "$upstream"); then
-		buildargs+=(--build-arg "$key=$ref")
 		echo "base  $key = $ref"
+		if [ "$key" = "$last" ]; then
+			ref=$(current "$ref" "$key")
+			echo "base  $key taken with its current packages, as $ref"
+		fi
+		buildargs+=(--build-arg "$key=$ref")
 	else
 		missing="${missing}        $key = $upstream
 "

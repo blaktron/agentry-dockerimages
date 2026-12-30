@@ -118,6 +118,9 @@ jobs:
       - name: Run it hardened, as the runner runs it
         run: ./scripts/check.sh --signal-cli-image "ghcr.io/blaktron/agentry-signal-cli:$IMAGE_TAG-${PLATFORM##*/}"
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh signal-cli "ghcr.io/blaktron/agentry-signal-cli:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail
