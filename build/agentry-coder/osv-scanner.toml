@@ -1,0 +1,369 @@
+# Advisories in the programs the Coding agent's image takes ready built, that
+# no release it could take fixes: each project's newest release carries the
+# modules named here, and Debian 13's Python packages are Debian's to fix.
+# scripts/scan.sh reads this file, so any other finding fails the build.
+# Review them whenever a tool's release moves.
+
+[[IgnoredVulns]]
+id = "GHSA-x527-x647-q7gg"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2025-3922"
+reason = "gitleaks 8.30.1, the newest release, is built with github.com/ulikunitz/xz 0.5.12"
+
+[[IgnoredVulns]]
+id = "GO-2025-4020"
+reason = "gitleaks 8.30.1, the newest release, is built with github.com/nwaples/rardecode/v2 2.1.0"
+
+[[IgnoredVulns]]
+id = "GO-2025-4116"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2025-4134"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2025-4135"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-4337"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4340"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4341"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4342"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4601"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4602"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4603"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4864"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4865"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4869"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4870"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4918"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4946"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4947"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4970"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4971"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4976"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4977"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4980"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4981"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4982"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-4986"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-5005"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5006"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5013"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5014"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5015"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5016"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5017"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5018"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5019"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5020"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5021"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5024"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/sys 0.30.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5026"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-5033"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5037"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-5038"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-5039"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-5841"
+reason = "gitleaks 8.30.1, the newest release, is built with github.com/klauspost/compress 1.17.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-5856"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-5932"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0; tea 0.16.0, the newest release, is built with golang.org/x/crypto 0.56.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5970"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/text 0.22.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-5972"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-6088"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-6089"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-6090"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-6091"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-6218"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-6303"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6354"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6355"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/crypto 0.35.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6599"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6600"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6603"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6 and golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6604"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6605"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6607"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6608"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6609"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6610"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6 and golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6611"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6 and golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6612"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6 and golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6613"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6617"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6 and golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6629"
+reason = "gitleaks 8.30.1, the newest release, is built with golang.org/x/text 0.22.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6809"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6859"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; osv-scanner 2.8.1, the newest release, is built with Go 1.27.3; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-6860"
+reason = "tea 0.16.0, the newest release, is built with golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6865"
+reason = "gitleaks 8.30.1, the newest release, is built with github.com/klauspost/compress 1.17.11"
+
+[[IgnoredVulns]]
+id = "GO-2026-6866"
+reason = "tea 0.16.0, the newest release, is built with golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-6888"
+reason = "gitleaks 8.30.1, the newest release, is built with github.com/andybalholm/brotli 1.1.2-0.20250424173009-453214e765f3"
+
+[[IgnoredVulns]]
+id = "GO-2026-7037"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; osv-scanner 2.8.1, the newest release, is built with Go 1.27.3; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-7038"
+reason = "osv-scanner 2.8.1, the newest release, is built with Go 1.27.3"
+
+[[IgnoredVulns]]
+id = "GO-2026-7039"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; osv-scanner 2.8.1, the newest release, is built with Go 1.27.3; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-7049"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; osv-scanner 2.8.1, the newest release, is built with Go 1.27.3; tea 0.16.0, the newest release, is built with Go 1.26.6"
+
+[[IgnoredVulns]]
+id = "GO-2026-7051"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; osv-scanner 2.8.1, the newest release, is built with Go 1.27.3; tea 0.16.0, the newest release, is built with Go 1.26.6 and golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "GO-2026-7052"
+reason = "gitleaks 8.30.1, the newest release, is built with Go 1.24.11; osv-scanner 2.8.1, the newest release, is built with Go 1.27.3; tea 0.16.0, the newest release, is built with Go 1.26.6 and golang.org/x/net 0.57.0"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-1795"
+reason = "Debian 13's python3-pip is 25.1.1"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-1796"
+reason = "Debian 13's python3-pip is 25.1.1"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-196"
+reason = "Debian 13's python3-pip is 25.1.1"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-2047"
+reason = "Debian 13's python3-wheel is 0.46.1"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-2875"
+reason = "Debian 13's python3-pip is 25.1.1"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-2876"
+reason = "Debian 13's python3-pip is 25.1.1"
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-3721"
+reason = "Debian 13's python3-pip is 25.1.1"

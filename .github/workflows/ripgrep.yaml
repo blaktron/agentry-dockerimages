@@ -124,6 +124,9 @@ jobs:
       - name: Search the fixtures inside it hardened, with no network, and trace it
         run: ./scripts/check.sh --ripgrep-image "ghcr.io/blaktron/agentry-ripgrep:$IMAGE_TAG-${PLATFORM##*/}"
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh ripgrep "ghcr.io/blaktron/agentry-ripgrep:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail

@@ -16,6 +16,9 @@
 #   - a build context's bases.env names a ref that has no row in images.tsv;
 #   - a build context's Dockerfile has a `# syntax=` line: an image is built
 #     with the engine's own Dockerfile frontend, not one fetched by tag;
+#   - an image workflow pushes an image that scripts/scan.sh has not scanned
+#     first, or a line of a context's unfixed.tsv is not an advisory and its
+#     packages;
 #   - the Unsafe Mode image's index generator fails its self-test, its
 #     extras list is not the closed recipe set, or base-unowned.txt is not
 #     one command and one reason a row (build/agentry-unsafe-kali);
@@ -385,6 +388,31 @@ checkBases() {
 }
 
 UNSAFE_CTX=build/agentry-unsafe-kali
+
+# checkScan holds every workflow that builds a context to scanning the image
+# in the same job, before it is pushed, and each unfixed.tsv to its form.
+checkScan() {
+	python3 - .github/workflows/*.y*ml <<'EOF' || return 1
+import glob, re, sys, yaml
+bad = 0
+for path in sys.argv[1:]:
+    for job, spec in (yaml.safe_load(open(path)).get("jobs") or {}).items():
+        built, scanned = set(), set()
+        for step in spec.get("steps") or []:
+            run = str(step.get("run", ""))
+            if re.search(r"docker push\b", run) and built - scanned:
+                print(f"{path}: job {job} pushes {', '.join(sorted(built - scanned))} before scripts/scan.sh has scanned it")
+                bad = 1
+            built |= set(re.findall(r"^\s*(?:\./)?scripts/build\.sh ([a-z0-9-]+)", run, re.M))
+            scanned |= set(re.findall(r"^\s*(?:\./)?scripts/scan\.sh ([a-z0-9-]+)", run, re.M))
+for path in glob.glob("build/*/unfixed.tsv"):
+    for n, line in enumerate(open(path), 1):
+        if line.strip() and not line.startswith("#") and not re.fullmatch(r"[A-Z]+-[A-Za-z0-9-]+\t[^\s,]+(,[^\s,]+)*\n", line):
+            print(f"{path}:{n}: not an advisory, a tab and its packages: {line.strip()[:80]}")
+            bad = 1
+sys.exit(bad)
+EOF
+}
 
 # checkFrontend holds every Dockerfile of ours to the engine's own frontend.
 # upstream.Dockerfile is a vendor's file kept for comparison and never built.
@@ -3136,7 +3164,7 @@ ms365Image() {
 
 runAll() {
 	local bad=0 step
-	for step in checkManifest checkNotice checkScripts checkWorkflows checkBases checkFrontend checkUnsafe checkFiles checkTypst checkDockerAgent checkCodex checkHostlink checkRipgrep checkBrowser checkCoder checkGog checkSignalCli checkMs365; do
+	for step in checkManifest checkNotice checkScripts checkWorkflows checkBases checkScan checkFrontend checkUnsafe checkFiles checkTypst checkDockerAgent checkCodex checkHostlink checkRipgrep checkBrowser checkCoder checkGog checkSignalCli checkMs365; do
 		if "$step"; then
 			echo "ok   $step"
 		else
@@ -3160,6 +3188,8 @@ workflow checkWorkflows
 fork checkWorkflows
 bases checkBases
 frontend checkFrontend
+scan checkScan
+unfixed checkScan
 extras checkUnsafe
 unowned checkUnsafe
 fixture checkFiles
@@ -3237,6 +3267,8 @@ breakCase() {
 	fork) sed -i 's/runs-on: ubuntu-latest/runs-on: [self-hosted, linux, x64]/' .github/workflows/ci.yaml ;;
 	bases) printf 'EXTRA_IMAGE=example/unmirrored:1\n' >>build/docker-agent/bases.env ;;
 	frontend) sed -i '1i # syntax=docker/dockerfile:1' build/gog/Dockerfile ;;
+	scan) sed -i '/scripts\/scan.sh/d' .github/workflows/gog.yaml ;;
+	unfixed) printf 'CVE-2026-1 no tab\n' >>build/gog/unfixed.tsv ;;
 	extras) printf 'pip\tx\tx>=1\n' >>build/agentry-unsafe-kali/extras.tsv ;;
 	unowned) printf 'policy-rc.d\ttwice\n' >>build/agentry-unsafe-kali/base-unowned.txt ;;
 	fixture) printf 'missing.docx\tpandoc\tx\n' >>build/agentry-files/fixtures/expect.tsv ;;

@@ -123,6 +123,9 @@ jobs:
       - name: Run it hardened against a throwaway OpenSSH server
         run: ./scripts/check.sh --hostlink-image "ghcr.io/blaktron/agentry-hostlink:$IMAGE_TAG-${PLATFORM##*/}"
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh agentry-hostlink "ghcr.io/blaktron/agentry-hostlink:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail

@@ -63,7 +63,6 @@ Mirrors used only as bases when building:
 
 | Image | Source | Used by |
 |---|---|---|
-| `agentry-mcp-gateway-v2` | `docker/mcp-gateway:v2` | `build/docker-agent/`: the `docker-mcp` CLI plugin is copied from this digest. |
 | `agentry-harness-alpine` | `alpine:3.25` | `build/docker-agent/` and `build/gog/`: runtime base. |
 | `agentry-harness-golang` | `golang:1.27.5-alpine3.25` | `build/docker-agent/` and `build/gog/`: compiler. |
 | `agentry-kali-rolling` | `kalilinux/kali-rolling` | `build/agentry-unsafe-kali/`: base. |
@@ -146,7 +145,10 @@ PUSH=1 scripts/build.sh <name>           # build and push to $REGISTRY
 
 `scripts/build.sh` refuses to build when a base named in `bases.env` has no
 row in `images.tsv`: each base is passed to the build as our mirror's tag and
-pinned digest together. A context's `source.env` sets `IMAGE_NAME` and
+pinned digest together. The base an image ends on is first taken with its
+packages at the ones its Alpine release serves now, since a base image is
+rebuilt less often than its packages are; a Debian or Kali image takes its
+packages in its own Dockerfile. A context's `source.env` sets `IMAGE_NAME` and
 `IMAGE_TAG`, and for a build from upstream source `UPSTREAM_REPO`,
 `UPSTREAM_COMMIT` and `UPSTREAM_TAG`: the script clones that commit and passes
 the context directory to the build as the named build context `agentry`
@@ -184,6 +186,20 @@ scripts/check.sh --coder-image <ref>
 
 `PLATFORM` (for example `linux/arm64`) asks for, and checks, one
 architecture.
+
+**Scan a built image** for known vulnerabilities in its packages, with the
+OSV-Scanner release `build/agentry-coder/source.env` pins:
+
+```
+scripts/scan.sh <name> <ref>             # refuses anything build/<name>/ does not name
+scripts/scan.sh --unfixed <name> <ref>   # rewrites build/<name>/unfixed.tsv
+```
+
+A context names what it accepts in two files. `osv-scanner.toml`, written by
+hand, holds an advisory that does not reach how the image is used, or that no
+release we could take fixes, each with its reason. `unfixed.tsv`, written by
+`--unfixed`, holds each advisory whose package has no fixed version. The scan
+refuses an `unfixed.tsv` entry once its package has a fixed version.
 
 ## Adding an image or moving a pin
 
@@ -223,7 +239,7 @@ dispatched by hand and refuse to run from any branch but `main`. Each:
 - mirrors its build-time base by digest, so the package exists and is public
   before a build pulls it;
 - builds amd64 on `ubuntu-latest` and arm64 on `ubuntu-24.04-arm`, natively,
-  and runs the image's check on each before pushing it;
+  and runs the image's check and `scripts/scan.sh` on each before pushing it;
 - joins the architectures into one tag named for the UTC date and the run
   number, refusing a tag that exists, and checks the joined image;
 - writes the `images.tsv` row to the run's summary. A person then puts the row
@@ -493,12 +509,12 @@ dispatch the `coder` workflow from `main`.
 `build/docker-agent/` builds Docker Agent from the commit in `source.env`; it
 is the runner's default harness. `upstream.Dockerfile` is the vendor's
 Dockerfile at that commit, for comparison. Ours differs in six ways: every
-base comes from the digest-pinned mirrors; the `docker-mcp` plugin is copied
-from a pinned digest instead of the floating `docker/mcp-gateway:v2`;
+base comes from the digest-pinned mirrors; the `docker-mcp` plugin, which
+starts servers through a Docker socket no run has, is left out;
 `DOCKER_AGENT_DISABLE_DESKTOP_PROXY=1` is set; it builds Linux only, without
 upstream's cross-compilation stages, with the binary checked to be statically
-linked; otel's `otlptracegrpc` exporter is raised to the release that fixes the
-advisory reported against upstream's pin; and it carries eight patches,
+linked; otel's OTLP exporters and `golang.org/x/net` are raised to their newest
+releases; and it carries eight patches,
 `cold-cache-clear.patch`, then `long-runs.patch`, then `loop-nudge.patch`,
 then `length-recovery.patch`, then `compaction-reason.patch`, then
 `acp-usage.patch`, then `acp-context-events.patch`, then
@@ -849,11 +865,7 @@ read-only root and drives it over stdio with `build/ms365/check/mcp.py` for
 each switch combination with the allow-lists in `build/ms365/check/`: read
 only, with changes, with sending. It checks the tools listed, the scopes
 `--list-permissions` asks for, a call with nobody signed in, a start with no
-cache key, and the keeper's sealing. The `ms365` workflow also scans each
-architecture's image with OSV-Scanner against `build/ms365/osv-scanner.toml`,
-which names each known vulnerability in its runtime packages that does not
-reach a stdio server signed in by device code, and why; any other fails the
-build. To move it: set the commit and tag in `source.env`, compare the
+cache key, and the keeper's sealing. To move it: set the commit and tag in `source.env`, compare the
 project's Dockerfile at that commit with the differences
 `build/ms365/Dockerfile` lists (the project pins Graph's documents and its
 code generator itself), review `osv-scanner.toml`,

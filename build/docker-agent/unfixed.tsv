@@ -1,0 +1,4 @@
+# Advisories whose package has no fixed version, in this image's distribution
+# or as a module. Written by scripts/scan.sh --unfixed; the scan refuses an
+# entry whose package has a fixed version by now.
+GHSA-fjhj-hvgg-j937	go.opentelemetry.io/otel/exporters/otlp/otlptrace

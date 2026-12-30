@@ -28,3 +28,9 @@ Particularly interesting here:
 A vulnerability in an upstream image (Alpine, Node, Python, Docker's MCP
 gateway or Docker Agent, and the others in `NOTICE`) goes to that upstream
 project. Tell us as well if it reaches a run, so the pin can move.
+
+Malicious content on a registry is reported to that registry, not here. For
+Agentry's hosted registry, email **abuse@secureagentry.net** with the
+QuickAgent's name and version, or post the report signed in, to
+`POST /api/v1/agents/{ns}/{name}/abuse-reports`. For a self-hosted one, write
+to the address its operator publishes.

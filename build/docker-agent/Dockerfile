@@ -10,9 +10,10 @@
 #
 #   1. Every base is an ARG, and scripts/build.sh passes our digest-pinned
 #      mirror for each, so no mutable tag is resolved at build time.
-#   2. Upstream copies the docker-mcp plugin from the floating
-#      docker/mcp-gateway:v2 tag, so two builds of one commit can differ. Ours
-#      copies it from a digest.
+#   2. The docker-mcp CLI plugin is left out. Upstream copies it from
+#      docker/mcp-gateway:v2 for a toolset that names a server of Docker's
+#      catalogue, which it starts through the Docker socket; a run has no
+#      socket and one toolset, the run's own gateway over HTTP.
 #   3. DOCKER_AGENT_DISABLE_DESKTOP_PROXY=1 is set. v1.127.0 added a Docker
 #      Desktop PAC transport that attaches to the unguarded transport the model
 #      clients use, bypassing the Docker-host allowlist. A run container lacks
@@ -23,10 +24,11 @@
 #      crazymax/osxcross, zig, the darwin and windows paths) are dropped. The
 #      binary is built with CGO off and the same version ldflags, as upstream's
 #      Linux stage does, and checked to be static.
-#   5. otel's otlptracegrpc exporter is raised before the build from v1.40.0
-#      to v1.48.0, the version of upstream's otel core modules; v1.40.0 has an
-#      advisory govulncheck reports. `go get` raises only what that module
-#      requires; the build records the result, and `go version -m
+#   5. otel's OTLP exporters and golang.org/x/net are raised before the build
+#      to their newest releases: the exporters to v1.48.0, the version of
+#      upstream's otel core modules (the log exporter's is v0.24.0), and
+#      golang.org/x/net to v0.65.0. `go get` raises only what those modules
+#      require; the build records the result, and `go version -m
 #      /docker-agent` shows it.
 #   6. cold-cache-clear.patch, applied with no fuzz before the build, adds the
 #      agent setting `cold_cache_clear: {after, keep_turns, keep_browser,
@@ -112,16 +114,12 @@
 #
 # Everything else matches upstream (packages, non-root user, /data and /work,
 # ENTRYPOINT), so the runner's conformance tests, recorded against the vendor
-# image, still apply. A run needs neither docker-cli nor the docker-mcp plugin;
-# removing them changes behaviour and needs a live run to confirm.
+# image, still apply. A run needs no docker-cli either; it stays as upstream's.
 
 ARG GO_IMAGE=golang:1.27.5-alpine3.25
 ARG ALPINE_IMAGE=alpine:3.25
-ARG GATEWAY_IMAGE=docker/mcp-gateway:v2
 
 # Named stages so the bases resolve once and COPY --from can refer to them.
-FROM ${GATEWAY_IMAGE} AS gateway
-
 FROM ${GO_IMAGE} AS builder
 # patch applies the patches; git and jq are for the test suites below.
 RUN apk add --no-cache patch git jq
@@ -141,7 +139,14 @@ RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/acp-usage.pat
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/acp-context-events.patch
 RUN patch -p1 --forward --fuzz=0 --no-backup-if-mismatch </agentry/tool-result-limits.patch
 RUN --mount=type=cache,target=/go/pkg/mod \
-	go get go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.48.0 && \
+	go get \
+		go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.48.0 \
+		go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.48.0 \
+		go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.48.0 \
+		go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v1.48.0 \
+		go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v1.48.0 \
+		go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp@v0.24.0 \
+		golang.org/x/net@v0.65.0 && \
 	go mod verify
 ARG GIT_TAG
 ARG GIT_COMMIT
@@ -240,10 +245,8 @@ FROM ${ALPINE_IMAGE}
 RUN apk add --no-cache ca-certificates docker-cli && \
 	addgroup -S docker-agent && adduser -S -G docker-agent docker-agent && \
 	mkdir /data /work && chmod 777 /data /work
-ENV DOCKER_MCP_IN_CONTAINER=1
 ENV TERM=xterm-256color
 ENV DOCKER_AGENT_DISABLE_DESKTOP_PROXY=1
-COPY --from=gateway /docker-mcp /usr/local/lib/docker/cli-plugins/
 COPY --from=builder /docker-agent /docker-agent
 COPY --from=agentry cold-cache-clear.patch long-runs.patch loop-nudge.patch length-recovery.patch compaction-reason.patch acp-usage.patch acp-context-events.patch tool-result-limits.patch /usr/share/doc/docker-agent/
 USER docker-agent

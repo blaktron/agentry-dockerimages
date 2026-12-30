@@ -1,13 +1,9 @@
 # Known vulnerabilities in the image's runtime npm packages that do not reach
 # how the runner runs the server: over stdio, with no network of its own but
-# Microsoft's two hosts, signed in by device code. scripts/check.sh's OSV
-# step scans the image with this file, so any other finding fails the build.
+# Microsoft's two hosts, signed in by device code. scripts/scan.sh reads this
+# file, so any other finding fails the build.
 # Each entry says why it does not reach; review them at each upstream move.
 
 [[IgnoredVulns]]
 id = "GHSA-xcx6-jx8p-x3h5"
 reason = "@azure/msal-node: the authorization code flow (acquireTokenByCode); the server never calls it, and signs in by device code"
-
-[[IgnoredVulns]]
-id = "GHSA-rmxm-3fg6-px4f"
-reason = "@hono/node-server: serveStatic decodes a request path twice; it comes in with the MCP SDK's HTTP transport, nothing here serves static files, and the server runs over stdio"

@@ -119,6 +119,9 @@ jobs:
       - name: Run it hardened, as the runner runs its MCP server
         run: ./scripts/check.sh --gog-image "ghcr.io/blaktron/agentry-gog:$IMAGE_TAG-${PLATFORM##*/}"
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh gog "ghcr.io/blaktron/agentry-gog:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail
