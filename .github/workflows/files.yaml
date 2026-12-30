@@ -120,6 +120,9 @@ jobs:
       - name: Decode every fixture inside it, with no network
         run: ./scripts/check.sh --files-image "ghcr.io/blaktron/agentry-files:$IMAGE_TAG-${PLATFORM##*/}"
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh agentry-files "ghcr.io/blaktron/agentry-files:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail

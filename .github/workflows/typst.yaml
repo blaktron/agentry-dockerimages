@@ -131,6 +131,9 @@ jobs:
           path: typst-check/
           retention-days: 7
 
+      - name: Scan its packages, and refuse one its context does not name
+        run: ./scripts/scan.sh typst "ghcr.io/blaktron/agentry-typst:$IMAGE_TAG-${PLATFORM##*/}"
+
       - name: Push this architecture and record the digest it pushed
         run: |
           set -euo pipefail

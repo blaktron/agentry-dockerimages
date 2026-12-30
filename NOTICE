@@ -28,8 +28,8 @@ statement of the changes; `build/docker-agent/Dockerfile` states them in full):
 
 1. Every base image resolves from our own registry by digest rather than a
    mutable public tag.
-2. Upstream's floating `COPY --from=docker/mcp-gateway:v2` becomes a
-   digest-pinned copy.
+2. The `docker-mcp` CLI plugin, which upstream copies from
+   `docker/mcp-gateway:v2`, is left out.
 3. `DOCKER_AGENT_DISABLE_DESKTOP_PROXY=1` is set, closing the Docker Desktop PAC
    transport path that v1.127.0 attached to the unguarded transport the model
    clients use.
@@ -242,7 +242,6 @@ naming them — see each upstream repository.
 |---|---|---|
 | `agentry-mcp-gateway` | `docker/mcp-gateway:v0.44.3` | see upstream |
 | `agentry-docker-agent` | `docker/docker-agent:1.174.0` | Apache-2.0 |
-| `agentry-mcp-gateway-v2` | `docker/mcp-gateway:v2` | see upstream |
 | `agentry-golang-alpine` | `golang:1.27-alpine` | see upstream (Go: BSD-3; Alpine: MIT) |
 | `agentry-harness-golang` | `golang:1.27.5-alpine3.25` | see upstream (Go: BSD-3; Alpine: MIT) |
 | `agentry-alpine` | `alpine:3.25` | see upstream (Alpine Linux) |
