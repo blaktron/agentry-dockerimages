@@ -1,5 +1,5 @@
 diff --git a/pkg/agent/agent.go b/pkg/agent/agent.go
-index a32ab9e20..8ca57b211 100644
+index 40601f86c..53e3f71c7 100644
 --- a/pkg/agent/agent.go
 +++ b/pkg/agent/agent.go
 @@ -57,6 +57,7 @@ type Agent struct {
@@ -10,7 +10,7 @@ index a32ab9e20..8ca57b211 100644
  	numHistoryItems           int
  	addPromptFiles            []string
  	addPromptFilesDepth       int
-@@ -172,6 +173,12 @@ func (a *Agent) CompactionNotes() string {
+@@ -173,6 +174,12 @@ func (a *Agent) CompactionNotes() string {
  	return a.compactionNotes
  }
  
@@ -24,10 +24,10 @@ index a32ab9e20..8ca57b211 100644
  	return a.numHistoryItems
  }
 diff --git a/pkg/agent/opts.go b/pkg/agent/opts.go
-index 1db05233f..cfb5c1a5a 100644
+index ffabaa8c9..0d11051f7 100644
 --- a/pkg/agent/opts.go
 +++ b/pkg/agent/opts.go
-@@ -323,6 +323,14 @@ func WithCompactionNotes(path string) Opt {
+@@ -331,6 +331,14 @@ func WithCompactionNotes(path string) Opt {
  	}
  }
  
@@ -72,7 +72,7 @@ index 000000000..854371d2e
 +	assert.False(t, cfg.Agents[0].LengthRecovery, "absent is off")
 +}
 diff --git a/pkg/config/latest/types.go b/pkg/config/latest/types.go
-index 86b67b36b..745b5c527 100644
+index 17a1f65b4..635eb202e 100644
 --- a/pkg/config/latest/types.go
 +++ b/pkg/config/latest/types.go
 @@ -800,6 +800,11 @@ type AgentConfig struct {
@@ -484,10 +484,10 @@ index 000000000..07cca8711
 +	assert.Equal(t, "a tool", joinNames(nil))
 +}
 diff --git a/pkg/runtime/loop.go b/pkg/runtime/loop.go
-index 1300050f5..365e30103 100644
+index fe290eddb..5aeeb4aba 100644
 --- a/pkg/runtime/loop.go
 +++ b/pkg/runtime/loop.go
-@@ -755,6 +755,9 @@ type loopState struct {
+@@ -826,6 +826,9 @@ type loopState struct {
  	// loopNudgeCount counts the loop-detector nudges given in this run
  	// (added by Agentry's build).
  	loopNudgeCount int
@@ -497,7 +497,7 @@ index 1300050f5..365e30103 100644
  }
  
  // recordToolCalls counts a batch of tool calls and reports whether the model
-@@ -1114,6 +1117,10 @@ func (r *LocalRuntime) callModel(ctx context.Context, t *turn) (*modelAnswer, tu
+@@ -1209,6 +1212,10 @@ func (r *LocalRuntime) callModel(ctx context.Context, t *turn) (*modelAnswer, tu
  	endStreamSpan()
  	slog.DebugContext(ctx, "Stream processed", "agent", a.Name(), "tool_calls", len(res.Calls), "content_length", len(res.Content), "stopped", res.Stopped)
  
@@ -508,9 +508,9 @@ index 1300050f5..365e30103 100644
  	// Surface refusals (e.g. Anthropic safety classifiers): the API returns a
  	// successful, often empty response that would otherwise look like the model
  	// silently said nothing.
-@@ -1144,6 +1151,9 @@ func (r *LocalRuntime) callModel(ctx context.Context, t *turn) (*modelAnswer, tu
- 	usageEvent := NewTokenUsageEvent(sess.ID, a.Name(), usage).(*TokenUsageEvent)
+@@ -1243,6 +1250,9 @@ func (r *LocalRuntime) callModel(ctx context.Context, t *turn) (*modelAnswer, tu
  	usageEvent.AssistantMessageEmpty = strings.TrimSpace(res.Content) == "" && len(res.Calls) == 0
+ 	r.storeUsage(ctx, sess)
  	events.Emit(usageEvent)
 +	if cut != nil {
 +		r.tellCutAnswer(ctx, sess, a, ls, cut, t.sessionSpan, events) // added by Agentry's build
@@ -519,10 +519,10 @@ index 1300050f5..365e30103 100644
  		d := res.ProviderState.CacheDiagnostics
  		if d.MissedInputTokens > 0 {
 diff --git a/pkg/runtime/streaming.go b/pkg/runtime/streaming.go
-index e7b6fe37e..477cedf37 100644
+index f090968f3..1c9947572 100644
 --- a/pkg/runtime/streaming.go
 +++ b/pkg/runtime/streaming.go
-@@ -68,7 +68,10 @@ type streamResult struct {
+@@ -71,7 +71,10 @@ type streamResult struct {
  	Media        []chat.MediaDelta
  	Stopped      bool
  	FinishReason chat.FinishReason
@@ -534,7 +534,7 @@ index e7b6fe37e..477cedf37 100644
  	// UsageAttempts lists each model that ran when a server fallback spread
  	// the response across models; Usage describes only the last one.
  	UsageAttempts []chat.UsageAttempt
-@@ -417,6 +420,7 @@ mainLoop:
+@@ -466,6 +469,7 @@ mainLoop:
  				finishAssistantText()
  				recordUsage()
  				finishReason := choice.FinishReason
@@ -542,7 +542,7 @@ index e7b6fe37e..477cedf37 100644
  				if finishReason == chat.FinishReasonRefusal || finishReason == chat.FinishReasonLength {
  					// A refusal voids tool calls streamed before the safety
  					// classifier ended the turn; a length turn was cut off by
-@@ -432,6 +436,9 @@ mainLoop:
+@@ -481,6 +485,9 @@ mainLoop:
  						slog.WarnContext(ctx, "Dropping tool calls from refused or truncated turn",
  							"agent", a.Name(), "finish_reason", finishReason, "tool_calls", len(toolCalls))
  						events.Emit(ToolCallsRetracted(toolCallIDs(toolCalls), a.Name()))
@@ -552,7 +552,7 @@ index e7b6fe37e..477cedf37 100644
  						toolCalls = nil
  						openAIResponse = nil
  						// The raw response holds those blocks too, and the signature
-@@ -467,6 +474,7 @@ mainLoop:
+@@ -516,6 +523,7 @@ mainLoop:
  					Media:             media,
  					Stopped:           len(toolCalls) == 0, // stop only when there are no tool calls to execute
  					FinishReason:      finishReason,
@@ -561,7 +561,7 @@ index e7b6fe37e..477cedf37 100644
  					UsageAttempts:     usageAttempts,
  					ResponseStarted:   responseStarted,
 diff --git a/pkg/teamloader/teamloader.go b/pkg/teamloader/teamloader.go
-index c0f707112..4091bd10e 100644
+index 314899a61..55849aed5 100644
 --- a/pkg/teamloader/teamloader.go
 +++ b/pkg/teamloader/teamloader.go
 @@ -482,6 +482,7 @@ func LoadWithConfig(ctx context.Context, agentSource config.Source, runConfig *c

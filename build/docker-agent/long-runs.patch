@@ -22,7 +22,7 @@ index f5770fd7a..5bef0d240 100644
  
  func TestPromptNaturalStopAtIterationCap(t *testing.T) {
 diff --git a/pkg/agent/agent.go b/pkg/agent/agent.go
-index 59ca71ec7..a32ab9e20 100644
+index 1e82794a9..40601f86c 100644
 --- a/pkg/agent/agent.go
 +++ b/pkg/agent/agent.go
 @@ -56,6 +56,7 @@ type Agent struct {
@@ -33,7 +33,7 @@ index 59ca71ec7..a32ab9e20 100644
  	numHistoryItems           int
  	addPromptFiles            []string
  	addPromptFilesDepth       int
-@@ -165,6 +166,12 @@ func (a *Agent) ColdCacheClear() *ColdCacheClear {
+@@ -166,6 +167,12 @@ func (a *Agent) ColdCacheClear() *ColdCacheClear {
  	return a.coldCacheClear
  }
  
@@ -47,10 +47,10 @@ index 59ca71ec7..a32ab9e20 100644
  	return a.numHistoryItems
  }
 diff --git a/pkg/agent/opts.go b/pkg/agent/opts.go
-index 67ae27ec6..1db05233f 100644
+index f244b22ae..ffabaa8c9 100644
 --- a/pkg/agent/opts.go
 +++ b/pkg/agent/opts.go
-@@ -315,6 +315,14 @@ const (
+@@ -323,6 +323,14 @@ const (
  	DefaultColdClearKeepBrowser = 2
  )
  
@@ -91,7 +91,7 @@ index 000000000..e7d2d47a8
 +	assert.Equal(t, "/scratch/notes.md", cfg.Agents[0].CompactionNotes)
 +}
 diff --git a/pkg/config/latest/types.go b/pkg/config/latest/types.go
-index 04c8d83ee..86b67b36b 100644
+index 28731b702..17a1f65b4 100644
 --- a/pkg/config/latest/types.go
 +++ b/pkg/config/latest/types.go
 @@ -796,6 +796,10 @@ type AgentConfig struct {
@@ -106,10 +106,10 @@ index 04c8d83ee..86b67b36b 100644
  	// the proactive threshold trigger and the post-overflow auto-recovery.
  	// Manual /compact stays available regardless. Pointer (tri-state) so
 diff --git a/pkg/modelerrors/modelerrors.go b/pkg/modelerrors/modelerrors.go
-index c7e073f97..960a92398 100644
+index 69c8e35e7..d322047c9 100644
 --- a/pkg/modelerrors/modelerrors.go
 +++ b/pkg/modelerrors/modelerrors.go
-@@ -157,6 +157,7 @@ var tokenOverflowPatterns = []string{
+@@ -212,6 +212,7 @@ var tokenOverflowPatterns = []string{
  	"context window exceeds limit",       // MiniMax
  	"model_context_window_exceeded",      // z.ai
  	"exceeds the available context size", // llama.cpp server (Docker Model Runner)
@@ -226,7 +226,7 @@ index 000000000..4ea4817e2
 +	assert.Zero(t, OverflowWindow(nil))
 +}
 diff --git a/pkg/runtime/loop_steps.go b/pkg/runtime/loop_steps.go
-index e7d27678e..39bdecb2c 100644
+index 55695ff2d..35023734e 100644
 --- a/pkg/runtime/loop_steps.go
 +++ b/pkg/runtime/loop_steps.go
 @@ -194,7 +194,13 @@ func (r *LocalRuntime) handleStreamError(
@@ -241,7 +241,7 @@ index e7d27678e..39bdecb2c 100644
 +			compactCtx = withOverflowWindow(ctx, estimateOverflowWindow(err, sess, a))
 +		}
 +		if err := r.compactWithReason(compactCtx, sess, "", compactionReasonOverflow, events); err != nil {
- 			events.Emit(ErrorForSession(sess.ID, err.Error()))
+ 			r.emitError(ctx, sess, "", err.Error(), events)
  			return streamErrorFatal
  		}
 diff --git a/pkg/runtime/notes_reminder.go b/pkg/runtime/notes_reminder.go
@@ -433,7 +433,7 @@ index 000000000..69016e275
 +}
 diff --git a/pkg/runtime/overflow_window_test.go b/pkg/runtime/overflow_window_test.go
 new file mode 100644
-index 000000000..5e06acd8a
+index 000000000..1fab97aee
 --- /dev/null
 +++ b/pkg/runtime/overflow_window_test.go
 @@ -0,0 +1,180 @@
@@ -551,15 +551,15 @@ index 000000000..5e06acd8a
 +	assert.Zero(t, estimateOverflowWindow(unstated, session.New(), agent.New("root", "")))
 +}
 +
-+// refusingProvider refuses its first refuse calls as too long, then serves
++// overflowRefusingProvider refuses its first refuse calls as too long, then serves
 +// streams in order.
-+type refusingProvider struct {
++type overflowRefusingProvider struct {
 +	queueProvider
 +	refuse int
 +	calls  int
 +}
 +
-+func (p *refusingProvider) CreateChatCompletionStream(ctx context.Context, msgs []chat.Message, ts []tools.Tool) (chat.MessageStream, error) {
++func (p *overflowRefusingProvider) CreateChatCompletionStream(ctx context.Context, msgs []chat.Message, ts []tools.Tool) (chat.MessageStream, error) {
 +	p.mu.Lock()
 +	p.calls++
 +	refused := p.calls <= p.refuse
@@ -570,7 +570,7 @@ index 000000000..5e06acd8a
 +	return p.queueProvider.CreateChatCompletionStream(ctx, msgs, ts)
 +}
 +
-+func (p *refusingProvider) BaseConfig() base.Config {
++func (p *overflowRefusingProvider) BaseConfig() base.Config {
 +	cfg := base.Config{}
 +	cfg.RebuildProvider = func(context.Context, *latest.ModelConfig, ...options.Opt) (provider.Provider, error) { return p, nil }
 +	return cfg
@@ -582,7 +582,7 @@ index 000000000..5e06acd8a
 +	t.Parallel()
 +
 +	summary := newStreamBuilder().AddContent("the summary").AddStopWithUsage(50, 7).Build()
-+	prov := &refusingProvider{queueProvider: queueProvider{id: "test/local-model", streams: []chat.MessageStream{summary}}, refuse: 1}
++	prov := &overflowRefusingProvider{queueProvider: queueProvider{id: "test/local-model", streams: []chat.MessageStream{summary}}, refuse: 1}
 +	root := agent.New("root", "test", agent.WithModel(prov))
 +	rt, err := NewLocalRuntime(t.Context(), team.New(team.WithAgents(root)), WithModelStore(mockModelStore{}))
 +	require.NoError(t, err)
@@ -618,7 +618,7 @@ index 000000000..5e06acd8a
 +	assert.False(t, retryWithSmallerEstimate(ctx, true, 0, 16_000, nil))
 +}
 diff --git a/pkg/runtime/session_compaction.go b/pkg/runtime/session_compaction.go
-index c0a19f8b2..998062bff 100644
+index 703d23004..3c97896e1 100644
 --- a/pkg/runtime/session_compaction.go
 +++ b/pkg/runtime/session_compaction.go
 @@ -87,6 +87,16 @@ func (r *LocalRuntime) doCompact(ctx context.Context, sess *session.Session, a *
@@ -680,8 +680,8 @@ index c0a19f8b2..998062bff 100644
 +	}
 +
  	// Apply and persist the summary as one intrinsic successful-compaction step.
- 	// Manual Summarize calls do not pass through the RunStream observer chain,
- 	// while normal observed runs do; marking the emitted event as persisted
+ 	item := session.Item{
+ 		Summary:        result.Summary,
 diff --git a/pkg/runtime/stream_idle_option.go b/pkg/runtime/stream_idle_option.go
 new file mode 100644
 index 000000000..02839e3ad
@@ -787,10 +787,10 @@ index 000000000..0a70c5187
 +	}
 +}
 diff --git a/pkg/runtime/streaming.go b/pkg/runtime/streaming.go
-index fcd532161..e7b6fe37e 100644
+index 961b60ceb..f090968f3 100644
 --- a/pkg/runtime/streaming.go
 +++ b/pkg/runtime/streaming.go
-@@ -19,8 +19,13 @@ import (
+@@ -21,8 +21,13 @@ import (
  )
  
  // streamIdleTimeoutFor resolves explicit target, entry and file settings in order.
@@ -805,7 +805,7 @@ index fcd532161..e7b6fe37e 100644
  		return target.Config.ModelConfig.StreamIdleTimeout.Duration
  	}
 diff --git a/pkg/teamloader/teamloader.go b/pkg/teamloader/teamloader.go
-index 380450071..c0f707112 100644
+index 45b1305bf..314899a61 100644
 --- a/pkg/teamloader/teamloader.go
 +++ b/pkg/teamloader/teamloader.go
 @@ -480,7 +480,8 @@ func LoadWithConfig(ctx context.Context, agentSource config.Source, runConfig *c

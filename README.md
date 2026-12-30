@@ -65,9 +65,9 @@ Mirrors used only as bases when building:
 |---|---|---|
 | `agentry-mcp-gateway-v2` | `docker/mcp-gateway:v2` | `build/docker-agent/`: the `docker-mcp` CLI plugin is copied from this digest. |
 | `agentry-harness-alpine` | `alpine:3.25` | `build/docker-agent/` and `build/gog/`: runtime base. |
-| `agentry-harness-golang` | `golang:1.27.5-alpine3.24` | `build/docker-agent/` and `build/gog/`: compiler. |
+| `agentry-harness-golang` | `golang:1.27.5-alpine3.25` | `build/docker-agent/` and `build/gog/`: compiler. |
 | `agentry-kali-rolling` | `kalilinux/kali-rolling` | `build/agentry-unsafe-kali/`: base. |
-| `agentry-rust-alpine` | `rust:1.100.1-alpine` | `build/typst/` and `build/ripgrep/`: compiler, on Alpine 3.24, the newest the official Rust image is built on. |
+| `agentry-rust-alpine` | `rust:1.101.0-alpine` | `build/typst/` and `build/ripgrep/`: compiler. |
 | `agentry-cosign` | `ghcr.io/sigstore/cosign/cosign` | `build/agentry-codex/`: verifies OpenAI's signature on the Codex binary. |
 | `agentry-debian` | `debian:trixie-slim` | `build/agentry-browser/` and `build/agentry-coder/`: base. |
 | `agentry-node-trixie` | `node:26-trixie-slim` | `build/agentry-browser/`: installs `@playwright/mcp` from its lockfile and supplies the image's `node`. `build/agentry-coder/`: supplies `node` and npm. |
@@ -698,16 +698,16 @@ then `git apply --3way build/docker-agent/long-runs.patch`, commit, then
 `git apply --3way build/docker-agent/acp-context-events.patch`, commit, then
 `git apply --3way build/docker-agent/tool-result-limits.patch`, in a clone at
 `UPSTREAM_COMMIT`), resolve what no longer matches, and run their tests there:
-`go test -tags no_audio -run 'ColdC|LastResponseAt' ./pkg/session
-./pkg/runtime ./pkg/config/latest`, `go test -tags no_audio -run 'LongRun'
-./pkg/modelerrors ./pkg/runtime ./pkg/config/latest` and `go test -tags
-no_audio -run 'LoopNudge|RepeatedDatetimeReads|FailedRandomDrawsTriggerLoopDetection'
-./pkg/runtime`, `go test -tags no_audio -run 'LengthRecovery' ./pkg/runtime
-./pkg/config/latest`, `go test -tags no_audio -run 'CompactionReason'
-./pkg/runtime`, `go test -tags no_audio -run 'TurnUsage|TestUsage'
-./pkg/acp` and `go test -tags no_audio -run
+`go test -run 'ColdC|LastResponseAt' ./pkg/session
+./pkg/runtime ./pkg/config/latest`, `go test -run 'LongRun'
+./pkg/modelerrors ./pkg/runtime ./pkg/config/latest` and `go test
+-run 'LoopNudge|RepeatedDatetimeReads|FailedRandomDrawsTriggerLoopDetection'
+./pkg/runtime`, `go test -run 'LengthRecovery' ./pkg/runtime
+./pkg/config/latest`, `go test -run 'CompactionReason'
+./pkg/runtime`, `go test -run 'TurnUsage|TestUsage'
+./pkg/acp` and `go test -run
 'ColdCacheClearIsReported|ReportsAppliedCompactions|ReportsAnAppliedCompaction|TestEventTypes'
-./pkg/runtime ./pkg/acp` and `go test -tags no_audio -run 'ToolResultLimitEnv'
+./pkg/runtime ./pkg/acp` and `go test -run 'ToolResultLimitEnv'
 ./pkg/hooks/builtins`. The first patch's hooks
 are the session's two history assemblies (`getMessages` and
 `CompactionInput`), the run loop's first model request (`runStreamLoop`,
@@ -738,10 +738,9 @@ applies all eight with `patch --fuzz=0`, so a hunk
 that moved fails the build rather than landing nearby, and runs their tests
 before the binary is built. It then runs the whole test suites of every
 package the patches change, so an upstream test a patch breaks fails the build
-too. The builder carries git and jq for the worktree and hook tests. The suites
-leave out only the tests that read files upstream's `.dockerignore` keeps out
-of the build context (`examples/*.yaml` and `pkg/teamloader/testdata`), which
-the Dockerfile names. `scripts/check.sh` fails if any patch, its application,
+too. The builder carries git and jq for the worktree and hook tests. The build
+has its own `Dockerfile.dockerignore`, because upstream's keeps every test file
+out of the build context. `scripts/check.sh` fails if any patch, its application,
 its tests or one of the packages it changes leaves the Dockerfile.
 
 The `docker-agent` workflow builds it natively for amd64 and arm64, runs each

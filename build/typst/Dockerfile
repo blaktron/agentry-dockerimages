@@ -45,7 +45,7 @@
 # No `# syntax=` line: the Dockerfile frontend built into BuildKit reads this,
 # so no frontend image is pulled from a floating tag.
 
-ARG RUST_IMAGE=rust:1.100.1-alpine
+ARG RUST_IMAGE=rust:1.101.0-alpine
 
 FROM ${RUST_IMAGE} AS fetch
 COPY --from=agentry fetch.tsv fetch.sh /agentry/

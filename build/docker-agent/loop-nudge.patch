@@ -53,20 +53,20 @@ index 891c653e2..9df04cf27 100644
  		}
  	}
 diff --git a/pkg/runtime/loop.go b/pkg/runtime/loop.go
-index 25532b3a8..1300050f5 100644
+index 13f0633cb..fe290eddb 100644
 --- a/pkg/runtime/loop.go
 +++ b/pkg/runtime/loop.go
-@@ -752,6 +752,9 @@ type loopState struct {
- 	finishReason chat.FinishReason
- 	// idleRetry is shared by every turn and fallback attempt in this child run.
+@@ -823,6 +823,9 @@ type loopState struct {
  	idleRetry *idleStreamRetryAllowance
+ 	// Only the first model admission may mark this run's prompt accepted.
+ 	pendingPromptAcceptance *session.Message
 +	// loopNudgeCount counts the loop-detector nudges given in this run
 +	// (added by Agentry's build).
 +	loopNudgeCount int
  }
  
  // recordToolCalls counts a batch of tool calls and reports whether the model
-@@ -1206,34 +1209,11 @@ func (r *LocalRuntime) runTools(ctx context.Context, t *turn, answer *modelAnswe
+@@ -1305,34 +1308,11 @@ func (r *LocalRuntime) runTools(ctx context.Context, t *turn, answer *modelAnswe
  		r.reprobe(ctx, sess, a, agentTools, sessionSpan, events)
  	}
  
@@ -97,7 +97,7 @@ index 25532b3a8..1300050f5 100644
 -			attribute.Int("cagent.loop.consecutive_calls", consecutive),
 -		)
 -		sessionSpan.SetStatus(codes.Error, errMsg)
--		events.Emit(ErrorWithCodeForSession(sess.ID, ErrorCodeLoopDetected, errMsg))
+-		r.emitError(ctx, sess, ErrorCodeLoopDetected, errMsg, events)
 -		r.notifyError(ctx, a, sess.ID, errMsg)
 -		ls.resetToolCallCount()
 -		return turnExit, turnEndReasonLoopDetected, true

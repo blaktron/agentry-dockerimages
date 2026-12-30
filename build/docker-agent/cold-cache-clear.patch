@@ -1,5 +1,5 @@
 diff --git a/pkg/agent/agent.go b/pkg/agent/agent.go
-index f0e1e9e9c..59ca71ec7 100644
+index 8a51365d3..1e82794a9 100644
 --- a/pkg/agent/agent.go
 +++ b/pkg/agent/agent.go
 @@ -55,6 +55,7 @@ type Agent struct {
@@ -10,7 +10,7 @@ index f0e1e9e9c..59ca71ec7 100644
  	numHistoryItems           int
  	addPromptFiles            []string
  	addPromptFilesDepth       int
-@@ -158,6 +159,12 @@ func (a *Agent) MaxToolResultTokens() int {
+@@ -159,6 +160,12 @@ func (a *Agent) MaxToolResultTokens() int {
  	return a.maxToolResultTokens
  }
  
@@ -24,10 +24,10 @@ index f0e1e9e9c..59ca71ec7 100644
  	return a.numHistoryItems
  }
 diff --git a/pkg/agent/opts.go b/pkg/agent/opts.go
-index 711ae3561..67ae27ec6 100644
+index 7ba91c776..f244b22ae 100644
 --- a/pkg/agent/opts.go
 +++ b/pkg/agent/opts.go
-@@ -295,6 +295,48 @@ func WithMaxToolResultTokens(n int) Opt {
+@@ -303,6 +303,48 @@ func WithMaxToolResultTokens(n int) Opt {
  	}
  }
  
@@ -140,7 +140,7 @@ index 000000000..2e6376878
 +	}
 +}
 diff --git a/pkg/config/latest/types.go b/pkg/config/latest/types.go
-index fb7ba2a67..04c8d83ee 100644
+index 0a41a0d56..28731b702 100644
 --- a/pkg/config/latest/types.go
 +++ b/pkg/config/latest/types.go
 @@ -536,6 +536,22 @@ type FallbackConfig struct {
@@ -178,7 +178,7 @@ index fb7ba2a67..04c8d83ee 100644
  	// the proactive threshold trigger and the post-overflow auto-recovery.
  	// Manual /compact stays available regardless. Pointer (tri-state) so
 diff --git a/pkg/config/latest/validate.go b/pkg/config/latest/validate.go
-index e28c3ad5a..f5742c63f 100644
+index a4832ef24..9e1851b13 100644
 --- a/pkg/config/latest/validate.go
 +++ b/pkg/config/latest/validate.go
 @@ -96,6 +96,9 @@ func (t *Config) Validate() error {
@@ -468,10 +468,10 @@ index 000000000..5d31ff685
 +	}
 +}
 diff --git a/pkg/runtime/loop.go b/pkg/runtime/loop.go
-index 0f116490b..25532b3a8 100644
+index c3b6a3898..13f0633cb 100644
 --- a/pkg/runtime/loop.go
 +++ b/pkg/runtime/loop.go
-@@ -433,6 +433,11 @@ func (r *LocalRuntime) runStreamLoop(ctx context.Context, sess *session.Session,
+@@ -498,6 +498,11 @@ func (r *LocalRuntime) runStreamLoop(ctx context.Context, sess *session.Session,
  		ls.UserPromptMsgs = ctxMsgs
  	}
  
@@ -1001,27 +1001,27 @@ index 000000000..c2c116e53
 +	assert.Equal(t, coldBase.Add(3*time.Minute), at)
 +}
 diff --git a/pkg/session/session.go b/pkg/session/session.go
-index 05a9f43ab..2409cba86 100644
+index 299fafc66..e5298dd33 100644
 --- a/pkg/session/session.go
 +++ b/pkg/session/session.go
-@@ -2450,6 +2450,7 @@ func (s *Session) buildSessionSummaryMessages(items []Item) ([]chat.Message, int
+@@ -2682,6 +2682,7 @@ func (s *Session) buildSessionSummaryMessages(items []Item) ([]chat.Message, int
  // on the same session.
  func (s *Session) CompactionInput() ([]chat.Message, []int, int) {
- 	items := s.snapshotItems()
+ 	items := ConversationItems(s.snapshotItems())
 +	s.applyColdClear(items) // added by Agentry's build: cleared results read as placeholders
  
  	lastSummaryIndex := -1
  	for i := range slices.Backward(items) {
-@@ -2592,6 +2593,7 @@ func (s *Session) getMessages(a *agent.Agent, state *InstructionContextState, ex
+@@ -2825,6 +2826,7 @@ func (s *Session) getMessages(a *agent.Agent, state *InstructionContextState, ex
  	// Take a snapshot of Messages under the lock, copying Message structs
  	// to avoid racing with UpdateMessage which may modify the pointed-to objects.
- 	items := s.snapshotItems()
+ 	items := ConversationItems(s.snapshotItems())
 +	s.applyColdClear(items)
  	var instructionInitial []chat.Message
  	var instructionUpdates []InstructionUpdate
  	if state != nil {
 diff --git a/pkg/teamloader/teamloader.go b/pkg/teamloader/teamloader.go
-index 2e8d74230..380450071 100644
+index 2a344ccff..45b1305bf 100644
 --- a/pkg/teamloader/teamloader.go
 +++ b/pkg/teamloader/teamloader.go
 @@ -480,6 +480,7 @@ func LoadWithConfig(ctx context.Context, agentSource config.Source, runConfig *c

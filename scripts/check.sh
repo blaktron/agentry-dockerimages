@@ -14,6 +14,8 @@
 #     fork: this repository is public, and a self-hosted runner persists
 #     between jobs, so such a job must carry the fork guard below;
 #   - a build context's bases.env names a ref that has no row in images.tsv;
+#   - a build context's Dockerfile has a `# syntax=` line: an image is built
+#     with the engine's own Dockerfile frontend, not one fetched by tag;
 #   - the Unsafe Mode image's index generator fails its self-test, its
 #     extras list is not the closed recipe set, or base-unowned.txt is not
 #     one command and one reason a row (build/agentry-unsafe-kali);
@@ -383,6 +385,19 @@ checkBases() {
 }
 
 UNSAFE_CTX=build/agentry-unsafe-kali
+
+# checkFrontend holds every Dockerfile of ours to the engine's own frontend.
+# upstream.Dockerfile is a vendor's file kept for comparison and never built.
+checkFrontend() {
+	local bad=0 f
+	for f in build/*/Dockerfile; do
+		if grep -niE '^[[:space:]]*#[[:space:]]*syntax[[:space:]]*=' "$f" | sed "s|^|$f:|" | grep .; then
+			echo "$f: names a Dockerfile frontend; build with the engine's own"
+			bad=1
+		fi
+	done
+	return "$bad"
+}
 
 checkUnsafe() {
 	local bad=0
@@ -1411,7 +1426,7 @@ checkDockerAgent() {
 	# so an upstream test a patch breaks fails the build.
 	local suite pkgdir
 	suite=$(awk '/^# The whole suites of every package the patches touch/ { f = 1 } f { print } f && /^[^#]/ && !/\\$/ { exit }' "$DOCKER_AGENT_CTX/Dockerfile")
-	if ! grep -q 'go test -tags no_audio -count=1 \\$' <<<"$suite"; then
+	if ! grep -q 'go test -count=1 \\$' <<<"$suite"; then
 		echo "$DOCKER_AGENT_CTX/Dockerfile: does not run the whole suites of the packages the patches change"
 		bad=1
 	else
@@ -3121,7 +3136,7 @@ ms365Image() {
 
 runAll() {
 	local bad=0 step
-	for step in checkManifest checkNotice checkScripts checkWorkflows checkBases checkUnsafe checkFiles checkTypst checkDockerAgent checkCodex checkHostlink checkRipgrep checkBrowser checkCoder checkGog checkSignalCli checkMs365; do
+	for step in checkManifest checkNotice checkScripts checkWorkflows checkBases checkFrontend checkUnsafe checkFiles checkTypst checkDockerAgent checkCodex checkHostlink checkRipgrep checkBrowser checkCoder checkGog checkSignalCli checkMs365; do
 		if "$step"; then
 			echo "ok   $step"
 		else
@@ -3144,6 +3159,7 @@ shellcheck checkScripts
 workflow checkWorkflows
 fork checkWorkflows
 bases checkBases
+frontend checkFrontend
 extras checkUnsafe
 unowned checkUnsafe
 fixture checkFiles
@@ -3220,6 +3236,7 @@ breakCase() {
 	workflow) printf 'jobs: [\n' >>.github/workflows/ci.yaml ;;
 	fork) sed -i 's/runs-on: ubuntu-latest/runs-on: [self-hosted, linux, x64]/' .github/workflows/ci.yaml ;;
 	bases) printf 'EXTRA_IMAGE=example/unmirrored:1\n' >>build/docker-agent/bases.env ;;
+	frontend) sed -i '1i # syntax=docker/dockerfile:1' build/gog/Dockerfile ;;
 	extras) printf 'pip\tx\tx>=1\n' >>build/agentry-unsafe-kali/extras.tsv ;;
 	unowned) printf 'policy-rc.d\ttwice\n' >>build/agentry-unsafe-kali/base-unowned.txt ;;
 	fixture) printf 'missing.docx\tpandoc\tx\n' >>build/agentry-files/fixtures/expect.tsv ;;

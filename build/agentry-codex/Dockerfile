@@ -37,7 +37,7 @@
 # so no frontend image is pulled from a floating tag.
 
 ARG ALPINE_IMAGE=alpine:3.25
-ARG COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign:v3.1.6
+ARG COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign:v3.1.7
 
 FROM ${COSIGN_IMAGE} AS cosign
 
