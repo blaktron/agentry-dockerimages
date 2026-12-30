@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # Softeria's ms-365-mcp-server, built from pinned upstream source.
 #
 #   upstream   github.com/Softeria/ms-365-mcp-server

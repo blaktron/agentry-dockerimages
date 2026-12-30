@@ -47,8 +47,8 @@ defaults:
 # cosign's release and the SHA-256 of its linux binary, from the release's
 # cosign_checksums.txt.
 env:
-  COSIGN_VERSION: v3.1.6
-  COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+  COSIGN_VERSION: v3.1.7
+  COSIGN_SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
 
 jobs:
   dispatch-on-main:
@@ -95,7 +95,7 @@ jobs:
       - name: Check the manifest, the scripts and the workflows
         run: ./scripts/check.sh
 
-      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
 
       # Anonymous, like every step before the push: freshclam and the check
       # run before this job holds a registry login.

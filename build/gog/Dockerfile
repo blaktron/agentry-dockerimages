@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # gog, built from pinned upstream source.
 #
 #   upstream   github.com/openclaw/gogcli
@@ -36,7 +34,7 @@
 # tzdata), the non-root user (uid 10001, gog), HOME, the /persist/gogcli
 # folder its documentation names as GOG_HOME, and the entrypoint.
 
-ARG GO_IMAGE=golang:1.27.5-alpine3.24
+ARG GO_IMAGE=golang:1.27.5-alpine3.25
 ARG ALPINE_IMAGE=alpine:3.25
 
 FROM ${GO_IMAGE} AS build

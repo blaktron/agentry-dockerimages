@@ -201,6 +201,12 @@ if [ -n "$UPSTREAM_REPO" ]; then
 	git -C "$work/src" fetch -q --depth 1 origin "$UPSTREAM_COMMIT"
 	git -C "$work/src" checkout -q FETCH_HEAD
 	cp "$ctx/Dockerfile" "$work/src/Dockerfile"
+	# BuildKit reads <Dockerfile>.dockerignore in place of the tree's own
+	# .dockerignore, so a context that needs files upstream's leaves out
+	# brings its own (build/docker-agent/).
+	if [ -f "$ctx/Dockerfile.dockerignore" ]; then
+		cp "$ctx/Dockerfile.dockerignore" "$work/src/Dockerfile.dockerignore"
+	fi
 	buildargs+=(--build-arg GIT_TAG="$UPSTREAM_TAG" --build-arg GIT_COMMIT="$UPSTREAM_COMMIT")
 	# The context's own files (a patch, a fetch list) reach the build as the
 	# named context `agentry`, kept apart from the upstream tree
