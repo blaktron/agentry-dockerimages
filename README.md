@@ -58,6 +58,7 @@ list. Built images are listed with what they are built from.
 | `agentry-ms365` | Softeria's ms-365-mcp-server built from source (`build/ms365/`) | build | The Microsoft 365 and Outlook.com MCP server, its token cache sealed under a key the runner gives it, amd64 and arm64, signed. |
 | `agentry-docker-agent-src` | `docker/docker-agent` built from source (`build/docker-agent/`) | build | The default harness: Docker Agent built from a pinned commit with its cold-cache clear, long-runs, loop-nudge, length-recovery, compaction-reason, acp-usage, acp-context-events and tool-result-limits patches, amd64 and arm64, signed. Published beside the mirror so the two can be compared. |
 | `agentry-minio` | `cgr.dev/chainguard/minio:latest` | mirror | The object store of the core's headless compose stack: MinIO, AGPL-3.0 (see `NOTICE` for its source). Not used by a run. |
+| `agentry-podman` | `quay.io/podman/stable` | mirror | The rootless podman the CLI's engine check runs against (test only). |
 
 Mirrors used only as bases when building:
 
@@ -200,6 +201,28 @@ hand, holds an advisory that does not reach how the image is used, or that no
 release we could take fixes, each with its reason. `unfixed.tsv`, written by
 `--unfixed`, holds each advisory whose package has no fixed version. The scan
 refuses an `unfixed.tsv` entry once its package has a fixed version.
+
+**When the scan stops an image workflow**, its log names each finding as a
+`FAIL` line. What to do depends on how the line ends:
+
+- `no fixed version yet, and not in unfixed.tsv`: an advisory published since
+  the list was written. Build or pull the image, list it, and open a pull
+  request with the changed file:
+
+  ```
+  docker pull ghcr.io/blaktron/<image>@<digest>
+  scripts/scan.sh --unfixed <name> ghcr.io/blaktron/<image>@<digest>
+  ```
+
+  `<name>` is the directory in `build/`. The command rewrites the whole file,
+  so an advisory that is gone leaves it too. Read the diff before you commit
+  it: each line added is a known vulnerability the image ships with.
+- `fixed in <version>`: take the fix. Dispatch the workflow again for an
+  Alpine package, since each build takes the current ones; move the snapshot
+  or the pin for anything else. Only when no release we could take carries the
+  fix, add an entry with its reason to `build/<name>/osv-scanner.toml`.
+
+The change reaches the workflow once it is on `main`.
 
 ## Adding an image or moving a pin
 
